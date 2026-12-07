@@ -36,7 +36,7 @@ A full-page plugin manager for [DeepSeek Harness](https://github.com/deepseek-ai
 Install from GitHub, pinned to the reviewed commit so the source and version are verifiable:
 
 ```sh
-dsh plugin --profile desktop add "github:yangmeituqi2004/dsh-yids-plugin-console#e6b42f6f6b3d838ac3bcf286e8538396b077809d"
+dsh plugin --profile desktop add "github:yangmeituqi2004/dsh-yids-plugin-console#6e5f1da2ea5d51f30fa37aa3147d8b2f5bba6646"
 ```
 
 ## Compatibility

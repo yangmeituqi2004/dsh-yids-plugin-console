@@ -36,7 +36,7 @@
 从 GitHub 源安装，并固定到当前版本（保证来源与版本可复核）：
 
 ```sh
-dsh plugin --profile desktop add "github:yangmeituqi2004/dsh-yids-plugin-console#e6b42f6f6b3d838ac3bcf286e8538396b077809d"
+dsh plugin --profile desktop add "github:yangmeituqi2004/dsh-yids-plugin-console#6e5f1da2ea5d51f30fa37aa3147d8b2f5bba6646"
 ```
 
 ## 兼容性
