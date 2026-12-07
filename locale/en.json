@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Plugin Manager",
+    "description": "A full-page panel below Plugins in the sidebar: search, reorder, annotate, toggle, update, and remove installed plugins, with each plugin's install path.",
+    "detail": "docs/DETAIL.md"
+  }
+}
