@@ -22,6 +22,8 @@ window.__ModuleLoader__.load({
     const PANEL_CACHE = { inventory: undefined, versions: {} }
     /** How long a cached `listVersions` result stays fresh, in milliseconds. */
     const VERSIONS_TTL = 10 * 60 * 1000
+    /** How many registry lookups may be in flight at the same time. */
+    const VERSION_CHECK_CONCURRENCY = 3
 
     /** Whether a timestamped cache entry is still within its TTL. */
     function isFresh(entry, ttl, now) {
@@ -592,7 +594,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'dsh-pa-art', 'aria-hidden': 'true' },
           typeof bundle.meta?.icon === 'string' && bundle.meta.icon !== ''
-            ? h('img', { src: bundle.meta.icon, alt: '' })
+            ? h('img', { src: bundle.meta.icon, alt: '', loading: 'lazy', decoding: 'async' })
             : h('span', null, String(title).slice(0, 1).toUpperCase()),
         ),
         h(
@@ -974,7 +976,9 @@ window.__ModuleLoader__.load({
             pickText(bundle.meta?.description) ?? '',
             note,
             ...(bundle.rows ?? []).map((row) => row.moduleName),
-            ...(bundle.rows ?? []).map((row) => pickText(row.meta?.title) ?? ''),
+            // The host flattens a row's localized meta to `row.title`; older builds
+            // still send the raw `row.meta`, so both shapes stay readable.
+            ...(bundle.rows ?? []).map((row) => row.title ?? pickText(row.meta?.title) ?? ''),
           ]
             .join('\n')
             .toLowerCase()
@@ -1107,7 +1111,20 @@ window.__ModuleLoader__.load({
         }
         checkingRef.current = true
         setCheckingUpdates(true)
-        void Promise.allSettled(targets.map((b) => checkBundleVersions(b.name))).then(() => {
+        // Every registry lookup costs seconds of network time, and a profile with
+        // thirty registry plugins fired them all at once — which starved the very
+        // server this panel talks to, so unrelated clicks waited behind the queue.
+        // A small pool drains the same work without occupying every connection.
+        const queue = targets.map((b) => () => checkBundleVersions(b.name))
+        const lanes = Array.from(
+          { length: Math.min(VERSION_CHECK_CONCURRENCY, queue.length) },
+          async () => {
+            for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+              await next()
+            }
+          },
+        )
+        void Promise.allSettled(lanes).then(() => {
           checkingRef.current = false
           checkedRef.current = gen
           if (alive.current) setCheckingUpdates(false)

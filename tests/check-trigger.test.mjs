@@ -13,8 +13,9 @@ test('version checks are not gated behind updateCheckedFor === generatedAt', asy
   // The old broken form used `updateCheckedFor !== data?.generatedAt` as an
   // early-return guard in the versions effect. It must be gone.
   const versionsEffect = (() => {
-    const s = source.indexOf('void Promise.allSettled(targets.map')
-    return source.slice(Math.max(0, s - 400), s + 300)
+    const s = source.indexOf('checkingRef.current = true')
+    assert.notEqual(s, -1, 'version-check effect not found')
+    return source.slice(Math.max(0, s - 400), s + 900)
   })()
   assert.doesNotMatch(
     versionsEffect,

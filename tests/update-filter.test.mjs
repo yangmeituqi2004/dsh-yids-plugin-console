@@ -29,10 +29,22 @@ test('spinner is a real SVG circle, not a small square-looking border box', asyn
   assert.ok(source.includes('.dsh-pa-spin-arc'), 'missing arc circle style')
 })
 
-test('version checks run in parallel right after load, not lazily one by one', async () => {
+test('version checks run right after load through a bounded pool, not all at once', async () => {
   const source = await readFile(CLIENT, 'utf8')
-  assert.ok(source.includes('Promise.allSettled'), 'must check versions in parallel')
-  assert.ok(source.includes('targets.map((b) => checkBundleVersions(b.name))'), 'must check all registry bundles after load')
+  assert.ok(source.includes('Promise.allSettled'), 'must await the whole check batch')
+  assert.ok(
+    source.includes('targets.map((b) => () => checkBundleVersions(b.name))'),
+    'every registry bundle must be queued for a check after load',
+  )
+  assert.match(
+    source,
+    /const VERSION_CHECK_CONCURRENCY = \d+/,
+    'concurrency must be a named constant so the pool stays bounded',
+  )
+  assert.ok(
+    !/Promise\.allSettled\(targets\.map\(\(b\) => checkBundleVersions\(b\.name\)\)\)/.test(source),
+    'the unbounded fan-out that starved the host server must be gone',
+  )
 })
 
 test('updateCandidate matches the official installable-update rule', async () => {

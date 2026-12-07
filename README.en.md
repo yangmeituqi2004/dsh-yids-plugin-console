@@ -25,11 +25,11 @@ A full-page plugin manager for [DeepSeek Harness](https://github.com/deepseek-ai
 - **Sort**: manual order (↑↓ buttons, stored locally), by name, or by state.
 - **Enable / disable** via the profile's own `pluginManager`, identical to the official page.
 - **Details**: click a card title to expand source, update path, install spec, install date, errors and registered rows.
-- **Update**: version checks run in parallel after load; installable versions are listed for one-click `updateBundle`.
+- **Update**: version checks run through a small pool (three at a time) after load; installable versions are listed for one-click `updateBundle`.
 - **Uninstall**: two-step confirmation, hides the row immediately and remembers the removal locally.
 - **Local notes**: per-plugin notes that never touch the plugin package.
 - **Install path**: click to reveal in your file explorer, plus a copy button.
-- **Instant reopen**: list and version results are cached across mounts; version results stay fresh for 10 minutes.
+- **Instant reopen**: list and version results are cached across mounts; version results stay fresh for 10 minutes. The host also caches inventory reads for a few seconds and merges concurrent ones, so a page reload no longer re-scans every installed manifest.
 
 ## Install
 

@@ -69,9 +69,35 @@ export function apply(ctx) {
     return service
   }
 
+  // Reading the profile inventory is the expensive half of this panel: the manager
+  // re-reads every installed manifest synchronously, and the browser asks on every
+  // mount. A short cache plus single-flight collapses the burst a page reload makes
+  // into one read, and a mutation drops it so the next visit sees the new state.
+  const INVENTORY_TTL = 3000
+  let inventoryCache
+  let inventoryInFlight
+
+  const inventorySnapshot = async () => {
+    const dir = profileDir()
+    if (inventoryCache !== undefined && inventoryCache.dir === dir && Date.now() - inventoryCache.at < INVENTORY_TTL) {
+      return inventoryCache.data
+    }
+    if (inventoryInFlight !== undefined && inventoryInFlight.dir === dir) return inventoryInFlight.promise
+    const promise = inventoryOf(manager(), dir)
+      .then((data) => {
+        inventoryCache = { at: Date.now(), dir, data }
+        return data
+      })
+      .finally(() => {
+        if (inventoryInFlight !== undefined && inventoryInFlight.dir === dir) inventoryInFlight = undefined
+      })
+    inventoryInFlight = { dir, promise }
+    return promise
+  }
+
   const handle = async (method, route, body) => {
     if (method === 'GET' && route === 'inventory') {
-      const inventory = await inventoryOf(manager(), profileDir())
+      const inventory = await inventorySnapshot()
       const state = await readState()
       const { merged, learned } = mergeInstallDates(state.installedAt, inventory.installedAt)
       if (Object.keys(learned).length > 0) {
@@ -101,6 +127,8 @@ export function apply(ctx) {
         return { ok: true, data: [...removed] }
       }
       const result = await act(manager(), request)
+      // Any manager call can change what the next inventory reports.
+      inventoryCache = undefined
       if (request.kind === 'remove') {
         const name = String(request.name ?? '')
         const state = await readState()
@@ -217,15 +245,18 @@ async function collectInstalledAt(paths) {
 
 /**
  * Collect the profile inventory in one pass.
+ *
+ * The browser renders a name, a version and a handful of badges per plugin, so the
+ * manager's full record set is far larger than anything the panel can show. Sending
+ * it whole cost megabytes and seconds per visit; every field is projected down to
+ * what the panel actually reads, and repeated rows are stripped of the display meta
+ * they duplicate from their bundle.
+ *
  * @param manager - profile plugin manager.
  * @param dir - absolute profile directory, when known.
  */
 async function inventoryOf(manager, dir) {
-  const [bundles, entries, registries] = await Promise.all([
-    manager.listBundles(),
-    manager.listPlugins(),
-    manager.registries().catch(() => undefined),
-  ])
+  const bundles = await manager.listBundles()
 
   const paths = {}
   if (dir !== undefined) {
@@ -237,14 +268,73 @@ async function inventoryOf(manager, dir) {
   }
 
   return {
-    bundles,
-    entries,
-    registries,
+    bundles: bundles.map(compactBundle),
     paths,
-    profileDir: dir,
     installedAt: await collectInstalledAt(paths),
     generatedAt: new Date().toISOString(),
   }
+}
+
+/**
+ * Project one bundle record onto the fields the panel renders.
+ * @param bundle - record from the profile plugin manager.
+ * @returns the same plugin, with display meta flattened and rows trimmed.
+ */
+function compactBundle(bundle) {
+  if (!isRecord(bundle)) return bundle
+  const meta = isRecord(bundle.meta)
+    ? {
+        title: compactText(bundle.meta.title),
+        description: compactText(bundle.meta.description),
+        icon: typeof bundle.meta.icon === 'string' ? bundle.meta.icon : undefined,
+      }
+    : undefined
+  const rows = Array.isArray(bundle.rows)
+    ? bundle.rows.map((row) => {
+        if (!isRecord(row)) return row
+        return {
+          rowId: row.rowId,
+          moduleName: row.moduleName,
+          enabled: row.enabled === true,
+          // A row repeats its package's meta wholesale, including the base64 icon.
+          // The panel only needs a searchable label, so the title is flattened here.
+          title: isRecord(row.meta) ? compactText(row.meta.title) : undefined,
+        }
+      })
+    : undefined
+
+  const out = {}
+  for (const key of [
+    'name', 'version', 'description', 'official', 'availability', 'enabled', 'installed',
+    'optional', 'removable', 'readOnlyReason', 'source', 'update', 'listedByDefault', 'error',
+  ]) {
+    if (bundle[key] !== undefined) out[key] = bundle[key]
+  }
+  if (meta !== undefined) out.meta = meta
+  if (rows !== undefined) out.rows = rows
+  return out
+}
+
+/**
+ * Flatten a localized text value to the one string a panel can render.
+ *
+ * Mirrors the client's `pickText`, so search and titles keep working after the
+ * projection: a plain string passes through, a locale map yields its Chinese or
+ * English entry, and anything else falls back to its first usable string.
+ *
+ * @param value - localized text candidate.
+ * @returns one non-empty string, or `undefined`.
+ */
+function compactText(value) {
+  if (typeof value === 'string') return value === '' ? undefined : value
+  if (!isRecord(value)) return undefined
+  for (const key of ['zh', 'en']) {
+    if (typeof value[key] === 'string' && value[key] !== '') return value[key]
+  }
+  for (const entry of Object.values(value)) {
+    if (typeof entry === 'string' && entry !== '') return entry
+  }
+  return undefined
 }
 
 /**
