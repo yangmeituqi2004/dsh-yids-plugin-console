@@ -12,9 +12,17 @@ A full-page plugin manager for [DeepSeek Harness](https://github.com/deepseek-ai
 
 ![Sidebar entry](docs/screenshots/sidebar-entry.png)
 
-**Updatable filter & plugin details** — filter bar, plugin cards, toggle/uninstall actions and the expanded version list:
+**Plugin list** — search, filters (all / enabled / disabled / updatable), sort, toggle, uninstall and version list:
 
-![Updatable filter and details](docs/screenshots/updatable-filter.png)
+![Plugin list](docs/screenshots/plugin-list.png)
+
+**Updatable & details** — switch to "Updatable" and expand a card to see source, update path, install spec and registered rows:
+
+![Updatable filter and details](docs/screenshots/updatable-details.png)
+
+**Search & notes** — search by keyword and write a local-only note per plugin:
+
+![Search and notes](docs/screenshots/search-and-note.png)
 
 ## Features
 

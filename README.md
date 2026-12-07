@@ -12,9 +12,17 @@
 
 ![侧栏中的插件管理入口](docs/screenshots/sidebar-entry.png)
 
-**可更新筛选与插件详情** —— 顶部筛选栏、插件卡片、启停/卸载操作、展开的版本列表：
+**插件列表** —— 搜索、筛选（全部 / 已启用 / 已停用 / 可更新）、排序、启停、卸载与版本列表：
 
-![可更新筛选与插件详情](docs/screenshots/updatable-filter.png)
+![插件列表](docs/screenshots/plugin-list.png)
+
+**可更新与详情** —— 切到「可更新」，展开卡片查看来源、更新方式、安装来源与注册行：
+
+![可更新筛选与插件详情](docs/screenshots/updatable-details.png)
+
+**搜索与备注** —— 按关键字搜索插件，并为插件写本机备注：
+
+![搜索与备注](docs/screenshots/search-and-note.png)
 
 ## 功能
 
