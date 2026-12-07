@@ -1,0 +1,6 @@
+# Registers the plugin admin panel bundle. The panel itself is a Client
+# contribution; the Host half only serves the profile inventory over one local
+# route, so the profile's own package manager stays the single writer.
+- insert:
+    - id: dsh-yids-plugin-console
+      name: dsh-yids-plugin-console

@@ -1,0 +1,40 @@
+name: 收录插件 / List a plugin
+description: 把插件提交到社区索引（公开源码 + npm 可安装 + 许可证）
+title: "[plugin] "
+labels: ["plugin-add"]
+body:
+  - type: input
+    id: npm_name
+    attributes:
+      label: npm 包名
+      placeholder: dsh-yids-plugin-console
+    validations:
+      required: true
+  - type: input
+    id: repo
+    attributes:
+      label: 公开源码仓库
+      placeholder: https://github.com/YOUR_NAME/dsh-yids-plugin-console
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: license
+    attributes:
+      label: 是否有开源许可证
+      options:
+        - "是"
+        - "否"
+    validations:
+      required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: 备注
+      description: 功能说明、兼容性、是否有安装脚本或远程代码

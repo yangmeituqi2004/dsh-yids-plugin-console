@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "title": { "en": "dsh-yids-plugin-console market", "zh": "dsh-yids-plugin-console 市场" },
+  "description": {
+    "en": "Community index entry for dsh-yids-plugin-console",
+    "zh": "dsh-yids-plugin-console 社区索引条目"
+  },
+  "plugins": [
+    {
+      "name": "dsh-yids-plugin-console",
+      "title": { "en": "Plugin Console", "zh": "插件管理" },
+      "description": {
+        "en": "A full-page plugin manager with search, notes, real update detection and one-click updates.",
+        "zh": "整页插件管理器：搜索、备注、真实可更新检测与一键更新。"
+      },
+      "icon": "https://raw.githubusercontent.com/yangmeituqi2004/dsh-yids-plugin-console/main/icon.svg",
+      "author": "yangmeituqi2004",
+      "homepage": "https://github.com/yangmeituqi2004/dsh-yids-plugin-console",
+      "repository": {
+        "url": "https://github.com/yangmeituqi2004/dsh-yids-plugin-console"
+      },
+      "metadata": {
+        "category": "productivity",
+        "keywords": ["dsh", "plugin-manager", "cordis"]
+      },
+      "dist-tags": { "latest": "0.2.0" },
+      "versions": [
+        {
+          "version": "0.2.0",
+          "publishTimestamp": 1796668800,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.0 <0.3.0" }
+        }
+      ]
+    }
+  ]
+}
