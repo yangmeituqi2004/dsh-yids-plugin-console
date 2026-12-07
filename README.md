@@ -33,8 +33,10 @@
 
 ## 安装
 
+从 GitHub 源安装，并固定到当前版本（保证来源与版本可复核）：
+
 ```sh
-dsh plugin --profile desktop add dsh-yids-plugin-console
+dsh plugin --profile desktop add "github:yangmeituqi2004/dsh-yids-plugin-console#e6b42f6f6b3d838ac3bcf286e8538396b077809d"
 ```
 
 ## 兼容性

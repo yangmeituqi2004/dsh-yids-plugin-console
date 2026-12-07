@@ -64,6 +64,14 @@ test('license and both READMEs are present', async () => {
   assert.ok(en.includes('docs/screenshots/'), 'English README must embed screenshots')
 })
 
+test('install command is pinned to a full 40-hex commit SHA', async () => {
+  const zh = await read('README.md')
+  const en = await read('README.en.md')
+  const pinned = /github:yangmeituqi2004\/dsh-yids-plugin-console#[0-9a-f]{40}/
+  assert.match(zh, pinned, 'Chinese README install command must be pinned to a full SHA')
+  assert.match(en, pinned, 'English README install command must be pinned to a full SHA')
+})
+
 test('screenshot files referenced by the READMEs exist', async () => {
   for (const name of ['plugin-list.png', 'updatable-details.png', 'search-and-note.png']) {
     const data = await readFile(new URL(`../docs/screenshots/${name}`, import.meta.url))
