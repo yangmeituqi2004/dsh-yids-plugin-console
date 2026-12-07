@@ -4,8 +4,6 @@
 
 A full-page plugin manager for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH). It adds a **Plugin Console** entry below *Plugins* in the sidebar and gives you one surface to search, sort, annotate, enable/disable, update and uninstall the bundles installed in the current profile — plus each plugin's install path.
 
-> Unofficial community plugin. Developed and maintained independently.
-
 ## Screenshots
 
 **Sidebar entry** — after installation, "Plugin Console" appears below "Plugins":
@@ -41,11 +39,7 @@ A full-page plugin manager for [DeepSeek Harness](https://github.com/deepseek-ai
 
 ```sh
 dsh plugin --profile desktop add dsh-plugin-console
-# or from source
-dsh plugin --profile desktop add "github:yangmeituqi2004/dsh-plugin-console#main"
 ```
-
-Restart DSH once after installing a bundle. Uninstall: `dsh plugin --profile desktop remove dsh-plugin-console` (also remove its `insert` line from the profile's `cordis.patch.yml` by hand).
 
 ## Compatibility
 
