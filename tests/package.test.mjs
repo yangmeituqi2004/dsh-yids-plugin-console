@@ -65,7 +65,7 @@ test('license and both READMEs are present', async () => {
 })
 
 test('screenshot files referenced by the READMEs exist', async () => {
-  for (const name of ['sidebar-entry.png', 'plugin-list.png', 'updatable-details.png', 'search-and-note.png']) {
+  for (const name of ['plugin-list.png', 'updatable-details.png', 'search-and-note.png']) {
     const data = await readFile(new URL(`../docs/screenshots/${name}`, import.meta.url))
     assert.ok(data.length > 1000, `${name} looks empty`)
   }

@@ -6,10 +6,6 @@ A full-page plugin manager for [DeepSeek Harness](https://github.com/deepseek-ai
 
 ## Screenshots
 
-**Sidebar entry** — after installation, "Plugin Console" appears below "Plugins":
-
-![Sidebar entry](docs/screenshots/sidebar-entry.png)
-
 **Plugin list** — search, filters (all / enabled / disabled / updatable), sort, toggle, uninstall and version list:
 
 ![Plugin list](docs/screenshots/plugin-list.png)

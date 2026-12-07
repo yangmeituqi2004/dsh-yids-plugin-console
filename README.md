@@ -6,10 +6,6 @@
 
 ## 效果图
 
-**侧栏入口** —— 安装完成后，「插件管理」出现在「插件」下方：
-
-![侧栏中的插件管理入口](docs/screenshots/sidebar-entry.png)
-
 **插件列表** —— 搜索、筛选（全部 / 已启用 / 已停用 / 可更新）、排序、启停、卸载与版本列表：
 
 ![插件列表](docs/screenshots/plugin-list.png)
