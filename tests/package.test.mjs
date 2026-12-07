@@ -18,7 +18,7 @@ test('package.json is publish-ready with a dsh- name and required metadata', asy
   assert.equal(pkg.publishConfig.access, 'public')
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
   // Every published file must exist in the files allow-list.
-  for (const f of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'README.zh.md', 'LICENSE', 'CHANGELOG.md']) {
+  for (const f of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'README.en.md', 'LICENSE', 'CHANGELOG.md']) {
     assert.ok(pkg.files.includes(f), `files missing ${f}`)
   }
 })
@@ -55,9 +55,18 @@ test('market index example is a valid format-1 single-plugin entry', async () =>
 test('license and both READMEs are present', async () => {
   const lic = await read('LICENSE')
   assert.match(lic, /MIT License/)
-  const en = await read('README.md')
-  const zh = await read('README.zh.md')
-  assert.ok(en.includes('dsh-plugin-console') && zh.includes('dsh-plugin-console'))
-  assert.ok(en.includes('Installation') || en.includes('Install'))
-  assert.ok(zh.includes('安装'))
+  const zh = await read('README.md')
+  const en = await read('README.en.md')
+  assert.ok(zh.includes('dsh-plugin-console') && en.includes('dsh-plugin-console'))
+  assert.ok(zh.includes('安装'), 'main README must be Chinese')
+  assert.ok(en.includes('Install'), 'English README must exist')
+  assert.ok(zh.includes('docs/screenshots/'), 'main README must embed screenshots')
+  assert.ok(en.includes('docs/screenshots/'), 'English README must embed screenshots')
+})
+
+test('screenshot files referenced by the READMEs exist', async () => {
+  for (const name of ['sidebar-entry.png', 'updatable-filter.png']) {
+    const data = await readFile(new URL(`../docs/screenshots/${name}`, import.meta.url))
+    assert.ok(data.length > 1000, `${name} looks empty`)
+  }
 })

@@ -42,7 +42,7 @@
     "locale/*.json",
     "docs",
     "README.md",
-    "README.zh.md",
+    "README.en.md",
     "LICENSE",
     "CHANGELOG.md"
   ],
