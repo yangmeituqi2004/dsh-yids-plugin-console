@@ -7,7 +7,7 @@
  * forwarded to the profile's own `pluginManager`, so this bundle never becomes
  * a second writer of the profile and never edits `cordis.patch.yml` itself.
  *
- * @module dsh-plugin-console
+ * @module dsh-yids-plugin-console
  */
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import { spawn } from 'node:child_process'
 
 /** Route prefix served by this bundle. */
-const ROUTE = '/dsh-plugin-console'
+const ROUTE = '/dsh-yids-plugin-console'
 
 /** Preferences file, placed below the DSH home directory. */
 const STATE_DIR = 'plugin-admin'
@@ -129,7 +129,7 @@ export function apply(ctx) {
           res.end(text)
         },
       }),
-    'dsh-plugin-console: routes',
+    'dsh-yids-plugin-console: routes',
   )
 }
 

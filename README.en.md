@@ -1,4 +1,4 @@
-# dsh-plugin-console
+# dsh-yids-plugin-console
 
 [中文](README.md) | English
 
@@ -38,7 +38,7 @@ A full-page plugin manager for [DeepSeek Harness](https://github.com/deepseek-ai
 ## Install
 
 ```sh
-dsh plugin --profile desktop add dsh-plugin-console
+dsh plugin --profile desktop add dsh-yids-plugin-console
 ```
 
 ## Compatibility

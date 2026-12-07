@@ -1,4 +1,4 @@
-# dsh-plugin-console
+# dsh-yids-plugin-console
 
 中文 | [English](README.en.md)
 
@@ -38,7 +38,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile desktop add dsh-plugin-console
+dsh plugin --profile desktop add dsh-yids-plugin-console
 ```
 
 ## 兼容性

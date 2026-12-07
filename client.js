@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-plugin-console',
+  id: 'dsh-yids-plugin-console',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
     /** Sidebar entry id and main panel key. */
     const PANEL_ID = 'plugin-admin'
     /** Root route served by this bundle's Host half. */
-    const ROUTE = '/dsh-plugin-console'
+    const ROUTE = '/dsh-yids-plugin-console'
     /** Locale namespace owned by this bundle. */
     const NS = 'pluginAdmin'
 
@@ -1243,7 +1243,7 @@ window.__ModuleLoader__.load({
       name: NS,
       inject: ['slots', 'locale'],
       apply(ctx) {
-        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-plugin-console: dictionaries')
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-yids-plugin-console: dictionaries')
         ctx.effect(() => {
           const sync = () => {
             const next = String(ctx.locale.getLocale())
@@ -1251,14 +1251,14 @@ window.__ModuleLoader__.load({
           }
           sync()
           return ctx.locale.subscribe(sync)
-        }, 'dsh-plugin-console: locale mirror')
+        }, 'dsh-yids-plugin-console: locale mirror')
         ctx.effect(() => {
           const style = document.createElement('style')
           style.dataset.dshPluginAdmin = 'true'
           style.textContent = CSS
           document.head.append(style)
           return () => style.remove()
-        }, 'dsh-plugin-console: styles')
+        }, 'dsh-yids-plugin-console: styles')
 
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register(

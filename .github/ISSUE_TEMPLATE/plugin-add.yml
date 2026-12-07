@@ -7,14 +7,14 @@ body:
     id: npm_name
     attributes:
       label: npm 包名
-      placeholder: dsh-plugin-console
+      placeholder: dsh-yids-plugin-console
     validations:
       required: true
   - type: input
     id: repo
     attributes:
       label: 公开源码仓库
-      placeholder: https://github.com/YOUR_NAME/dsh-plugin-console
+      placeholder: https://github.com/YOUR_NAME/dsh-yids-plugin-console
     validations:
       required: true
   - type: input

@@ -1,5 +1,5 @@
 {
-  "name": "dsh-plugin-console",
+  "name": "dsh-yids-plugin-console",
   "version": "0.1.0",
   "description": "A full-page plugin manager for DeepSeek Harness: search, sort, annotate, enable/disable, update and remove installed plugins, with real update detection matching the official plugin page.",
   "keywords": [
@@ -10,13 +10,13 @@
     "plugin-admin",
     "cordis"
   ],
-  "homepage": "https://github.com/yangmeituqi2004/dsh-plugin-console#readme",
+  "homepage": "https://github.com/yangmeituqi2004/dsh-yids-plugin-console#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yangmeituqi2004/dsh-plugin-console.git"
+    "url": "git+https://github.com/yangmeituqi2004/dsh-yids-plugin-console.git"
   },
   "bugs": {
-    "url": "https://github.com/yangmeituqi2004/dsh-plugin-console/issues"
+    "url": "https://github.com/yangmeituqi2004/dsh-yids-plugin-console/issues"
   },
   "author": "yangmeituqi2004",
   "license": "MIT",
