@@ -1610,7 +1610,12 @@ window.__ModuleLoader__.load({
                 present('error', payload, `${t('notesFailed')}：${payload.githubFailure ?? ''}`.trim())
                 return
               }
-              PANEL_CACHE.notes[name] = { at: Date.now(), data: payload }
+              // An empty history is what a failed lookup looks like, so it must
+              // not be remembered: caching it is how one dropped request turned
+              // into five minutes of "this plugin provides no update notes".
+              if (Array.isArray(payload?.notes) && payload.notes.length > 0) {
+                PANEL_CACHE.notes[name] = { at: Date.now(), data: payload }
+              }
               if (alive.current) present('done', payload)
             })
             .catch((cause) => {

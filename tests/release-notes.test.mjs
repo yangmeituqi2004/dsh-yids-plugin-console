@@ -224,6 +224,11 @@ test('the update row offers a "what changed" button beside the update button', a
   // Caching an error would pin "no release notes" for the whole TTL, so a user
   // who opens the dialog again after a rate limit reset would still see nothing.
   assert.match(page, /source === 'error'/, 'a failed lookup must not enter the notes cache')
+  assert.match(
+    page,
+    /Array\.isArray\(payload\?\.notes\) && payload\.notes\.length > 0/,
+    'an empty history is not cached either: that is what a failed lookup looks like',
+  )
 })
 
 test('the dialog renders each version newest first without trusting remote HTML', async () => {
