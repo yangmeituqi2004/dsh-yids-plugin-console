@@ -120,6 +120,17 @@ test('the host resolves notes from GitHub and the shipped CHANGELOG, then merges
   )
   assert.match(block(source, 'async function githubReleases('), /AbortSignal\.timeout\(\d+\)/, 'the lookup must not hang the panel')
   assert.match(block(source, 'async function githubReleases('), /!response\.ok/, 'a non-200 response must not be read as notes')
+
+  // A swallowed lookup failure used to report source 'none', which the dialog
+  // renders as "this plugin publishes no releases" — a false statement about a
+  // repository that does have them. The failure must be distinguishable.
+  assert.match(resolve, /githubFailure/, 'the resolver must record why GitHub had nothing')
+  assert.match(resolve, /'error'/, 'a failed lookup is its own source state, not an empty history')
+  assert.match(
+    resolve,
+    /ok: source !== 'error'/,
+    'only a real answer may be cached as a success',
+  )
 })
 
 test('a version missing from one source still reaches the dialog', async () => {
@@ -209,6 +220,9 @@ test('the update row offers a "what changed" button beside the update button', a
   assert.match(page, /\/notes\?name=/, 'the panel asks the host for the history')
   assert.match(page, /present\('loading'\)/, 'the dialog opens before the answer arrives')
   assert.match(page, /present\('error'/, 'a failed lookup is reported in the dialog')
+  // Caching an error would pin "no release notes" for the whole TTL, so a user
+  // who opens the dialog again after a rate limit reset would still see nothing.
+  assert.match(page, /source === 'error'/, 'a failed lookup must not enter the notes cache')
 })
 
 test('the dialog renders each version newest first without trusting remote HTML', async () => {
@@ -248,7 +262,7 @@ test('the dialog renders each version newest first without trusting remote HTML'
 
 test('the dialog copy exists in both locales', async () => {
   const source = await readFile(CLIENT, 'utf8')
-  for (const key of ['notesTitle', 'notesLoading', 'notesEmpty', 'notesCurrent', 'notesFromGithub', 'notesFromChangelog']) {
+  for (const key of ['notesTitle', 'notesLoading', 'notesEmpty', 'notesCurrent', 'notesFromGithub', 'notesFromChangelog', 'notesRetry']) {
     const occurrences = source.match(new RegExp(`${key}:`, 'g')) ?? []
     assert.equal(occurrences.length, 2, `${key} needs a zh and an en value`)
   }

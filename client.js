@@ -99,6 +99,7 @@ window.__ModuleLoader__.load({
       notesLoading: '正在读取更新内容…',
       notesEmpty: '这个插件没有提供更新说明：既没有发布 Release，安装目录里也没有 CHANGELOG。',
       notesFailed: '读取更新内容失败',
+      notesRetry: '重试',
       notesClose: '关闭',
       notesCurrent: '当前版本',
       notesNewer: '新版本',
@@ -182,6 +183,7 @@ window.__ModuleLoader__.load({
       notesLoading: 'Reading release notes…',
       notesEmpty: 'No release notes for this plugin: it publishes no releases and ships no changelog.',
       notesFailed: 'Could not read release notes',
+      notesRetry: 'Retry',
       notesClose: 'Close',
       notesCurrent: 'Installed',
       notesNewer: 'Newer',
@@ -916,7 +918,7 @@ window.__ModuleLoader__.load({
      * long prose; on the card it is a single entry point.
      */
     function ReleaseNotesDialog(props) {
-      const { open, title, versionLabel, blocks, focusVersion, state, message, t, onClose } = props
+      const { open, title, versionLabel, blocks, focusVersion, state, message, t, onClose, onRetry } = props
       useEffect(() => {
         if (!open) return undefined
         const onKey = (event) => { if (event.key === 'Escape') onClose() }
@@ -949,7 +951,25 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dsh-pa-dialog-body' },
             state === 'loading' ? h('div', { className: 'dsh-pa-dialog-state' }, h(Spinner, null), t('notesLoading')) : null,
-            state === 'error' ? h('div', { className: 'dsh-pa-dialog-state', style: { color: 'var(--dsw-alias-state-error-primary)' } }, message ?? t('notesFailed')) : null,
+            state === 'error'
+              ? h(
+                  'div',
+                  { className: 'dsh-pa-dialog-state', style: { color: 'var(--dsw-alias-state-error-primary)' } },
+                  h('div', null, message ?? t('notesFailed')),
+                  onRetry === undefined
+                    ? null
+                    : h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'dsh-pa-mini',
+                          style: { marginTop: '10px' },
+                          onClick: onRetry,
+                        },
+                        t('notesRetry'),
+                      ),
+                )
+              : null,
             state === 'done'
               ? (blocks.length === 0
                   ? h('div', { className: 'dsh-pa-dialog-state' }, t('notesEmpty'))
@@ -1567,6 +1587,7 @@ window.__ModuleLoader__.load({
             setDialog({
               name,
               title,
+              bundle,
               state,
               message,
               versionLabel: versionLabel === '' ? undefined : versionLabel,
@@ -1582,6 +1603,13 @@ window.__ModuleLoader__.load({
           present('loading')
           void api(`/notes?name=${encodeURIComponent(name)}`)
             .then((payload) => {
+              if (payload?.source === 'error') {
+                // A rate-limited or unreachable repository is not the same as a
+                // plugin with no notes. Report the failure so the user can retry
+                // instead of being told the plugin publishes nothing.
+                present('error', payload, `${t('notesFailed')}：${payload.githubFailure ?? ''}`.trim())
+                return
+              }
               PANEL_CACHE.notes[name] = { at: Date.now(), data: payload }
               if (alive.current) present('done', payload)
             })
@@ -1728,6 +1756,13 @@ window.__ModuleLoader__.load({
               focusVersion: dialog.focusVersion,
               t,
               onClose: () => setDialog(undefined),
+              onRetry:
+                dialog.state === 'error' && dialog.bundle !== undefined
+                  ? () => {
+                      delete PANEL_CACHE.notes[dialog.name]
+                      onShowNotes(dialog.bundle, dialog.focusVersion)
+                    }
+                  : undefined,
             })
           : null,
         h('div', { className: 'dsh-pa-foot' }, t('hiddenNote')),

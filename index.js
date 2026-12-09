@@ -466,11 +466,15 @@ async function releaseNotes(name, bundle, dir) {
 
   let repo
   let released
+  let githubFailure
   try {
     repo = githubRepoOf(bundle?.source) ?? (await packageRepositoryOf(dir, name))
     if (repo !== undefined) released = await githubReleases(repo)
-  } catch {
-    // A private, deleted or rate-limited repository costs the better source only.
+  } catch (cause) {
+    // A private, deleted or rate-limited repository costs the better source
+    // only — but the failure must be remembered, or an empty history is
+    // presented as "this plugin publishes no releases", which is a lie.
+    githubFailure = cause instanceof Error ? cause.message : String(cause)
   }
 
   const shipped = await readChangelog(dir, name)
@@ -483,10 +487,18 @@ async function releaseNotes(name, bundle, dir) {
       ? 'github'
       : fromShipped > 0
         ? 'changelog'
-        : 'none'
+        : githubFailure !== undefined
+          ? 'error'
+          : 'none'
 
-  const data = { source, repo, installed, notes }
-  notesCache.set(key, { at: Date.now(), ok: notes.length > 0, data })
+  const data = { source, repo, installed, notes, githubFailure }
+  // Only a real answer is worth caching for the long TTL. An error must expire
+  // quickly: the next dialog open is how a user retries after a rate limit.
+  notesCache.set(key, {
+    at: Date.now(),
+    ok: source !== 'error' && source !== 'none',
+    data,
+  })
   return data
 }
 
