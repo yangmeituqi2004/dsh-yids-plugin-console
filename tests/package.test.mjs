@@ -14,7 +14,7 @@ test('package.json is publish-ready with a dsh- name and required metadata', asy
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.author, 'yangmeituqi2004')
   assert.ok(pkg.repository.url.includes('github.com/yangmeituqi2004/'), 'repository url is a placeholder')
-  assert.equal(pkg.engines.dsh, '>=0.2.0 <0.3.0')
+  assert.equal(pkg.engines.dsh, '>=0.2.0 <0.4.0')
   assert.equal(pkg.publishConfig.access, 'public')
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
   // Every published file must exist in the files allow-list.
@@ -46,8 +46,8 @@ test('market index example is a valid format-1 single-plugin entry', async () =>
   const p = idx.plugins[0]
   assert.equal(p.name, 'dsh-yids-plugin-console')
   assert.equal(p.versions.length, 1)
-  assert.equal(p.versions[0].version, '0.2.0')
-  assert.equal(p.versions[0].engines.dsh, '>=0.2.0 <0.3.0')
+  assert.equal(p.versions[0].version, '0.3.0')
+  assert.equal(p.versions[0].engines.dsh, '>=0.2.0 <0.4.0')
   assert.deepEqual(p.versions[0].source, { type: 'npm' })
   assert.equal(p['dist-tags'].latest, p.versions[0].version)
 })

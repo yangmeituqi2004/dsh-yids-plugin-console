@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+更新内容。
+
+- The update row now has a "what changed" button next to the update button. The host resolves each plugin's release history and the panel shows it in a dialog: the latest version first, every version's title and date, and its release notes.
+- GitHub Releases is the preferred source. The repository is read from the install spec, or from the package.json a plugin ships when the spec names none, and the notes arrive with the version, title, date, body and link. A failed or missing lookup falls through to the CHANGELOG shipped inside the package.
+- Both sources are merged: a version present in GitHub Releases keeps the maintainer's prose and inherits a title, date or body only where the release left it blank; a version only the package knows is kept as well. A release page that lags behind the package no longer leaves the installed version with no entry at all.
+- The shipped CHANGELOG is parsed into one entry per version heading, so the dialog works offline too. An entry with no written notes says so instead of leaving a gap.
+- Lookups are cached for five minutes and failures for one, so reopening a dialog is instant and a temporarily unreachable repository is not retried on every open.
+- `engines.dsh` widened to `>=0.2.0 <0.4.0` so the bundle loads on DSH 0.2.x as well as 0.3.x.
+
 ## 0.2.0
 
 安装日期与性能修复。

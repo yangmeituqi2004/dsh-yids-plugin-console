@@ -2,6 +2,7 @@ window.__ModuleLoader__.load({
   id: 'dsh-yids-plugin-console',
   factory(require) {
     const React = require('react')
+    const { createPortal } = require('react-dom')
     const h = React.createElement
     const { useState, useEffect, useMemo, useCallback, useRef } = React
     const { Fragment } = React
@@ -13,17 +14,18 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this bundle. */
     const NS = 'pluginAdmin'
 
-    /**
-     * Cross-mount cache. PanelPage unmounts every time the user leaves the
+    /** Cross-mount cache. PanelPage unmounts every time the user leaves the
      * panel and remounts on return; keeping this at module scope (evaluated
      * once) lets a returning user see the previous inventory instantly
      * instead of waiting for a fresh network round trip.
      */
-    const PANEL_CACHE = { inventory: undefined, versions: {} }
+    const PANEL_CACHE = { inventory: undefined, versions: {}, notes: {} }
     /** How long a cached `listVersions` result stays fresh, in milliseconds. */
     const VERSIONS_TTL = 10 * 60 * 1000
     /** How many registry lookups may be in flight at the same time. */
     const VERSION_CHECK_CONCURRENCY = 3
+    /** How long a cached release-note answer stays fresh, in milliseconds. */
+    const NOTES_TTL = 5 * 60 * 1000
 
     /** Whether a timestamped cache entry is still within its TTL. */
     function isFresh(entry, ttl, now) {
@@ -92,6 +94,19 @@ window.__ModuleLoader__.load({
       empty: '没有匹配的插件',
       removeHint: '卸载会从配置文件移除这个插件，可随时重新安装。',
       versionListTitle: '选择版本',
+      notesAction: '更新内容',
+      notesTitle: '更新详情',
+      notesLoading: '正在读取更新内容…',
+      notesEmpty: '这个插件没有提供更新说明：既没有发布 Release，安装目录里也没有 CHANGELOG。',
+      notesFailed: '读取更新内容失败',
+      notesClose: '关闭',
+      notesCurrent: '当前版本',
+      notesNewer: '新版本',
+      notesOlder: '旧版本',
+      notesFromGithub: '来自 GitHub Releases',
+      notesFromBoth: '来自 GitHub Releases 与本地 CHANGELOG',
+      notesFromChangelog: '来自本地 CHANGELOG',
+      notesNoBody: '这个版本没有写更新说明',
       errorPrefix: '操作失败：',
       hiddenNote: '备注不会同步到插件本身，只保存在本机。',
       detailsTitle: '详细信息',
@@ -104,6 +119,9 @@ window.__ModuleLoader__.load({
       none: '无',
       expand: '展开详情',
       collapse: '收起详情',
+      jump: '跳转',
+      jumpNative: '打开 DSH 原生插件页',
+      jumpUnavailable: 'DSH 原生插件页还没打开，先打开左侧「插件」页再试',
     }
 
     const en = {
@@ -159,6 +177,19 @@ window.__ModuleLoader__.load({
       empty: 'No plugin matches',
       removeHint: 'Removal drops this plugin from the profile; you can install it again at any time.',
       versionListTitle: 'Choose a version',
+      notesAction: 'What changed',
+      notesTitle: 'Release notes',
+      notesLoading: 'Reading release notes…',
+      notesEmpty: 'No release notes for this plugin: it publishes no releases and ships no changelog.',
+      notesFailed: 'Could not read release notes',
+      notesClose: 'Close',
+      notesCurrent: 'Installed',
+      notesNewer: 'Newer',
+      notesOlder: 'Older',
+      notesFromGithub: 'From GitHub Releases',
+      notesFromBoth: 'From GitHub Releases and the local changelog',
+      notesFromChangelog: 'From the local changelog',
+      notesNoBody: 'This release has no description',
       errorPrefix: 'Action failed: ',
       hiddenNote: 'Notes stay on this machine and are not written into the plugin itself.',
       detailsTitle: 'Details',
@@ -171,6 +202,9 @@ window.__ModuleLoader__.load({
       none: 'None',
       expand: 'Expand details',
       collapse: 'Collapse details',
+      jump: 'Jump',
+      jumpNative: 'Open in the native DSH plugin page',
+      jumpUnavailable: 'The native Plugins page is not loaded yet — open it from the sidebar first',
     }
 
     /** Mirror the official plugin page so both panels read as one surface. */
@@ -315,10 +349,15 @@ window.__ModuleLoader__.load({
       .dsh-pa-note::placeholder { color: var(--dsw-alias-label-caption); }
       .dsh-pa-note:focus-visible { outline: none; border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent); }
 
-      .dsh-pa-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      @media (max-width: 400px) {
+        .dsh-pa-switch > span:last-child { display: none; }
+        .dsh-pa-switch { padding-right: 0; }
+      }
+      .dsh-pa-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 6px; }
 
       .dsh-pa-switch {
         display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 4px 0 0;
+        min-width: 0; flex: 0 1 auto;
         border: none; background: transparent; color: inherit; font: inherit; font-size: 12px;
         cursor: pointer;
       }
@@ -342,6 +381,86 @@ window.__ModuleLoader__.load({
       .dsh-pa-versions > .dsh-pa-dim { font-size: 12px; color: var(--dsw-alias-label-caption); }
       .dsh-pa-versionrow { display: flex; align-items: center; gap: 8px; font-size: 12px; }
       .dsh-pa-versionrow > span { color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+      .dsh-pa-versions-empty { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+      /* Release notes live in a dialog: eight versions of prose would bury the
+         card that opened them. */
+      .dsh-pa-modal {
+        position: fixed; inset: 0; z-index: 2100;
+        display: grid; place-items: center;
+        padding: 28px 24px;
+        overflow: auto;
+        background: rgba(0, 0, 0, 0.46);
+        animation: dsh-pa-fade 140ms ease-out;
+      }
+      .dsh-pa-dialog {
+        position: relative;
+        width: min(680px, 100%);
+        max-height: min(84vh, 780px); min-height: 0;
+        display: flex; flex-direction: column; overflow: hidden;
+        border-radius: var(--dsw-radius-lg, 14px); border: 1px solid var(--dsw-alias-border-l2);
+        background: var(--dsw-alias-bg-layer-1); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+        animation: dsh-pa-rise 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      @keyframes dsh-pa-fade { from { opacity: 0 } to { opacity: 1 } }
+      @keyframes dsh-pa-rise {
+        from { opacity: 0; transform: translateY(10px) scale(0.985) }
+        to { opacity: 1; transform: none }
+      }
+      .dsh-pa-dialog-head {
+        display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px 12px;
+        border-bottom: 1px solid var(--dsw-alias-border-l1);
+      }
+      .dsh-pa-dialog-title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
+      .dsh-pa-dialog-sub { margin: 3px 0 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
+      .dsh-pa-dialog-close {
+        margin-left: auto; flex: none; width: 28px; height: 28px; border-radius: 8px;
+        border: 1px solid var(--dsw-alias-border-l2); background: transparent; cursor: pointer;
+        color: var(--dsw-alias-label-secondary); font: inherit; font-size: 15px; line-height: 1;
+      }
+      .dsh-pa-dialog-close:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+      .dsh-pa-dialog-close:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+      .dsh-pa-dialog-body { overflow-y: auto; min-height: 0; padding: 4px 18px 18px; }
+      .dsh-pa-dialog-state {
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        padding: 40px 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary);
+      }
+
+
+      .dsh-pa-jump-btn { flex: 0 0 auto; flex-shrink: 0; min-width: 0; overflow-wrap: anywhere;
+        display: inline-flex; align-items: center; flex: none; height: 26px;
+        padding: 0 9px; border-radius: 8px; font-size: 12px;
+        border: 1px solid var(--dsw-alias-border-l2); background: transparent;
+        color: var(--dsw-alias-brand-primary, #0b6bcb); cursor: pointer;
+      }
+      .dsh-pa-jump-btn:hover {
+        border-color: color-mix(in oklab, var(--dsw-alias-brand-primary, #0b6bcb) 42%, var(--dsw-alias-border-l1));
+        background: color-mix(in oklab, var(--dsw-alias-brand-primary, #0b6bcb) 10%, transparent);
+      }
+
+
+      .dsh-pa-note-block { padding: 14px 0; border-bottom: 1px dashed var(--dsw-alias-border-l1); }
+      .dsh-pa-note-block:last-child { border-bottom: none; padding-bottom: 4px; }
+      .dsh-pa-note-block[data-focus='true'] { box-shadow: inset 2px 0 0 var(--dsw-alias-brand-primary); padding-left: 10px; }
+      .dsh-pa-note-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+      .dsh-pa-note-version { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .dsh-pa-note-date { font-size: 11.5px; color: var(--dsw-alias-label-caption); font-variant-numeric: tabular-nums; }
+      .dsh-pa-note-text { font-size: 12.5px; line-height: 20px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+      .dsh-pa-note-text p { margin: 0 0 8px; }
+      .dsh-pa-note-text p:last-child { margin-bottom: 0; }
+      .dsh-pa-note-text ul { margin: 0 0 8px; padding-left: 20px; }
+      .dsh-pa-note-text li { margin: 2px 0; }
+      .dsh-pa-note-text code {
+        font-family: var(--dsw-font-mono, ui-monospace, monospace); font-size: 11.5px;
+        background: var(--dsw-alias-markdown-code-block); border-radius: 4px; padding: 1px 4px;
+      }
+      .dsh-pa-note-text pre {
+        margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; overflow-x: auto;
+        background: var(--dsw-alias-markdown-code-block); font-size: 11.5px; line-height: 17px;
+        font-family: var(--dsw-font-mono, ui-monospace, monospace);
+      }
+      .dsh-pa-note-text strong { color: var(--dsw-alias-label-primary); font-weight: 600; }
+      .dsh-pa-note-empty { margin: 0; font-size: 12.5px; line-height: 20px; color: var(--dsw-alias-label-caption); }
 
       .dsh-pa-details {
         border-top: 1px dashed var(--dsw-alias-border-l2); padding-top: 10px;
@@ -434,7 +553,25 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Active locale, refreshed by apply() so localized titles follow the UI language. */
+    /** The native Plugins page navigation, present while that page is loaded. */
+    let nativeNavigation
+    /** Open a bundle on the native DSH plugin page; false when that page is absent. */
+    function openNativePlugin(name) {
+      const navigation = nativeNavigation
+      if (typeof navigation?.openBundle !== 'function') return false
+      try {
+        navigation.openBundle(name)
+        return true
+      } catch {
+        try {
+          if (typeof navigation.openList === 'function') navigation.openList()
+        } catch {
+          return false
+        }
+        return false
+      }
+    }
+
     let runtimeLocale = 'zh'
 
     /**
@@ -500,7 +637,7 @@ window.__ModuleLoader__.load({
     }
 
     function BundleCard(props) {
-      const { bundle, t, prefs, index, total, busy, onToggle, onRemove, onNote, onMove, onOpenPath, onUpdate, versions, path, installedAt } = props
+      const { bundle, t, prefs, index, total, busy, onToggle, onRemove, onNote, onMove, onOpenPath, onUpdate, onShowNotes, onJump, versions, path, installedAt } = props
       const [draftNote, setDraftNote] = useState(prefs.notes?.[bundle.name] ?? '')
       const [copied, setCopied] = useState(false)
       const [confirming, setConfirming] = useState(false)
@@ -719,6 +856,17 @@ window.__ModuleLoader__.load({
                   )
               : null,
             h(
+              'button',
+              {
+                type: 'button',
+                className: 'dsh-pa-btn dsh-pa-jump-btn',
+                style: { height: 26, fontSize: 12 },
+                onClick: (event) => { event.stopPropagation(); onJump(bundle.name) },
+                title: t('jumpNative'),
+              },
+              t('jump'),
+            ),
+            h(
               'div',
               { style: { display: 'flex', gap: 4, marginLeft: 'auto' }, onClick: copyBubble },
               h(
@@ -745,27 +893,248 @@ window.__ModuleLoader__.load({
               ),
             ),
           ),
-          versions !== undefined ? h(VersionList, { versions, t, busy, bundleName: bundle.name, onUpdate }) : null,
+          versions !== undefined
+            ? h(VersionList, {
+                versions,
+                t,
+                busy,
+                bundleName: bundle.name,
+                onUpdate,
+                onShowNotes: (version) => onShowNotes(bundle, version),
+              })
+            : null,
         ),
       )
     }
 
-    function VersionList({ versions, t, busy, bundleName, onUpdate }) {
+    /**
+     * Release notes per version, in one dialog.
+     *
+     * GitHub Releases wins when the installed spec points at github: — that is
+     * where maintainers actually write changes — and the changelog shipped in
+     * the package backs it up. The dialog is the one surface allowed to hold
+     * long prose; on the card it is a single entry point.
+     */
+    function ReleaseNotesDialog(props) {
+      const { open, title, versionLabel, blocks, focusVersion, state, message, t, onClose } = props
+      useEffect(() => {
+        if (!open) return undefined
+        const onKey = (event) => { if (event.key === 'Escape') onClose() }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [open, onClose])
+      if (!open) return null
+      return createPortal(h(
+        'div',
+        {
+          className: 'dsh-pa-modal',
+          role: 'presentation',
+          onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+        },
+        h(
+          'div',
+          { className: 'dsh-pa-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+          h(
+            'div',
+            { className: 'dsh-pa-dialog-head' },
+            h(
+              'div',
+              { style: { minWidth: 0 } },
+              h('h2', { className: 'dsh-pa-dialog-title' }, title),
+              versionLabel !== undefined ? h('p', { className: 'dsh-pa-dialog-sub' }, versionLabel) : null,
+            ),
+            h('button', { type: 'button', className: 'dsh-pa-dialog-close', onClick: onClose, 'aria-label': t('notesClose'), title: t('notesClose') }, '×'),
+          ),
+          h(
+            'div',
+            { className: 'dsh-pa-dialog-body' },
+            state === 'loading' ? h('div', { className: 'dsh-pa-dialog-state' }, h(Spinner, null), t('notesLoading')) : null,
+            state === 'error' ? h('div', { className: 'dsh-pa-dialog-state', style: { color: 'var(--dsw-alias-state-error-primary)' } }, message ?? t('notesFailed')) : null,
+            state === 'done'
+              ? (blocks.length === 0
+                  ? h('div', { className: 'dsh-pa-dialog-state' }, t('notesEmpty'))
+                  : blocks.map((block) =>
+                      h(
+                        'section',
+                        { key: block.key, className: 'dsh-pa-note-block', 'data-focus': block.version === focusVersion ? 'true' : undefined },
+                        h(
+                          'div',
+                          { className: 'dsh-pa-note-head' },
+                          h('span', { className: 'dsh-pa-note-version' }, block.version),
+                          block.date !== undefined ? h('span', { className: 'dsh-pa-note-date' }, block.date) : null,
+                          block.tag !== undefined ? h('span', { className: 'dsh-pa-note-date' }, block.tag) : null,
+                        ),
+                        block.body.length > 0
+                          ? h('div', { className: 'dsh-pa-note-text' }, renderMarkdown(block.body))
+                          : h('p', { className: 'dsh-pa-note-empty' }, t('notesNoBody')),
+                      ),
+                    ))
+              : null,
+          ),
+        ),
+      ), document.body)
+    }
+
+    /**
+     * A very small markdown subset.
+     *
+     * Release notes are prose plus lists and code, not a document: headings and
+     * tables stay as escaped text. Rendering raw HTML from a remote server
+     * would hand that server a script path into the panel, so text is escaped
+     * first and only structure is rebuilt.
+     */
+    function renderMarkdown(lines) {
+      const out = []
+      let list = null
+      let code = null
+      let paragraph = null
+      const flushList = () => {
+        if (list === null) return
+        const items = list
+        list = null
+        out.push(h('ul', null, ...items))
+      }
+      const flushParagraph = () => {
+        if (paragraph === null) return
+        const children = paragraph
+        paragraph = null
+        out.push(h('p', null, ...children))
+      }
+      for (const raw of lines) {
+        const line = raw.replace(/\s+$/, '')
+        if (code !== null) {
+          if (/^\s*```/.test(line)) {
+            out.push(h('pre', null, code.join('\n')))
+            code = null
+            continue
+          }
+          code.push(raw)
+          continue
+        }
+        if (/^\s*```/.test(line)) {
+          flushParagraph()
+          flushList()
+          code = []
+          continue
+        }
+        const item = /^\s*[-*+]\s+(.*)$/.exec(line)
+        if (item !== null) {
+          flushParagraph()
+          if (list === null) list = []
+          list.push(h('li', null, renderInline(item[1])))
+          continue
+        }
+        if (line.trim() === '') {
+          flushParagraph()
+          flushList()
+          continue
+        }
+        const heading = /^#{1,6}\s+(.*)$/.exec(line)
+        if (heading !== null) {
+          flushParagraph()
+          flushList()
+          out.push(h('p', null, h('strong', null, renderInline(heading[1]))))
+          continue
+        }
+        flushList()
+        if (paragraph === null) paragraph = []
+        paragraph.push(renderInline(line))
+      }
+      flushParagraph()
+      flushList()
+      if (code !== null) out.push(h('pre', null, code.join('\n')))
+      return out
+    }
+
+    /** `**bold**` and `` `code` `` inside one prose line. */
+    function renderInline(text) {
+      if (text === '') return null
+      const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+      const out = []
+      for (const part of parts) {
+        if (part === '') continue
+        const bold = /^\*\*([^*]+)\*\*$/.exec(part)
+        if (bold !== null) {
+          out.push(h('strong', null, bold[1]))
+          continue
+        }
+        const code = /^`([^`]+)`$/.exec(part)
+        if (code !== null) {
+          out.push(h('code', null, code[1]))
+          continue
+        }
+        out.push(part)
+      }
+      return out
+    }
+
+    /**
+     * Flatten one `/notes` answer into the blocks the dialog renders.
+     *
+     * The host sorts newest first; the panel keeps that order and only adds the
+     * display fields it can compute locally.
+     */
+    function notesBlocks(data) {
+      const notes = Array.isArray(data?.notes) ? data.notes : []
+      return notes.map((note, index) => ({
+        key: `${note.version ?? 'unknown'}:${index}`,
+        version: typeof note.version === 'string' && note.version !== '' ? note.version : '—',
+        date: formatInstallDate(note.publishedAt),
+        tag: typeof note.title === 'string' && note.title !== '' ? note.title : undefined,
+        body: String(note.body ?? '').replace(/\r\n/g, '\n').split('\n'),
+      }))
+    }
+
+    function VersionList(props) {
+      const { versions, t, busy, bundleName, onUpdate, onShowNotes } = props
       if (versions === null) return null
       if (versions.status !== 'listed') {
         return h(
           'div',
           { className: 'dsh-pa-versions' },
           h('div', { className: 'dsh-pa-dim' }, versions.reason ?? t('noVersions')),
+          // A Git install lists no versions, but its releases are exactly what a
+          // user needs before reinstalling by hand.
+          h(
+            'div',
+            { className: 'dsh-pa-versions-empty' },
+            h(
+              'button',
+              { type: 'button', className: 'dsh-pa-mini', onClick: () => onShowNotes(versions.installed) },
+              t('notesAction'),
+            ),
+          ),
         )
       }
       const newer = (versions.versions ?? []).filter((item) => item.version !== versions.installed)
       const installable = newer.filter((item) => installableUpdate(item, versions.installed))
       if (newer.length === 0) {
-        return h('div', { className: 'dsh-pa-versions' }, h('div', { className: 'dsh-pa-dim' }, t('latest')))
+        return h(
+          'div',
+          { className: 'dsh-pa-versions' },
+          h('div', { className: 'dsh-pa-dim' }, t('latest')),
+          h('div', { className: 'dsh-pa-versions-empty' },
+            h(
+              'button',
+              { type: 'button', className: 'dsh-pa-mini', onClick: () => onShowNotes(versions.installed) },
+              t('notesAction'),
+            ),
+          ),
+        )
       }
       if (installable.length === 0) {
-        return h('div', { className: 'dsh-pa-versions' }, h('div', { className: 'dsh-pa-dim' }, t('noInstallable')))
+        return h(
+          'div',
+          { className: 'dsh-pa-versions' },
+          h('div', { className: 'dsh-pa-dim' }, t('noInstallable')),
+          h('div', { className: 'dsh-pa-versions-empty' },
+            h(
+              'button',
+              { type: 'button', className: 'dsh-pa-mini', onClick: () => onShowNotes(versions.installed) },
+              t('notesAction'),
+            ),
+          ),
+        )
       }
       return h(
         'div',
@@ -785,6 +1154,16 @@ window.__ModuleLoader__.load({
                 onClick: () => onUpdate(item.version),
               },
               busy === 'update:' + bundleName ? h(Fragment, null, h(Spinner, null), t('updating')) : t('update'),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dsh-pa-mini',
+                onClick: () => onShowNotes(item.version),
+                title: t('notesAction'),
+              },
+              t('notesAction'),
             ),
           ),
         ),
@@ -807,6 +1186,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(null)
       const [updateState, setUpdateState] = useState(() => hydrateVersions(PANEL_CACHE.versions))
       const [checkingUpdates, setCheckingUpdates] = useState(false)
+      const [dialog, setDialog] = useState(undefined) /* release-notes dialog state */
       const [toast, setToast] = useState(undefined)
       const [toastTone, setToastTone] = useState(undefined)
       const alive = useRef(true)
@@ -966,7 +1346,17 @@ window.__ModuleLoader__.load({
         return ordered.filter(({ bundle }) => {
           if (filter === 'enabled' && !bundle.enabled) return false
           if (filter === 'disabled' && bundle.enabled) return false
-          if (filter === 'updatable' && updateCandidate(bundle, updateState[bundle.name]) === undefined) return false
+          if (filter === 'updatable') {
+            // Only show plugins whose version check has completed AND confirmed
+            // an installable update. bundle.update from the inventory snapshot is
+            // not sufficient — it may be stale or imprecise. While checking is
+            // still in progress, show the spinner in the body; once all checks
+            // finish, the list appears at once.
+            if (checkingUpdates) return false
+            const result = updateState[bundle.name]
+            if (result === undefined) return false
+            if (updateCandidate(bundle, result) === undefined) return false
+          }
           if (needle === '') return true
           const note = prefs.notes?.[bundle.name] ?? ''
           const haystack = [
@@ -984,7 +1374,7 @@ window.__ModuleLoader__.load({
             .toLowerCase()
           return haystack.includes(needle)
         })
-      }, [ordered, query, filter, prefs.notes, updateState])
+      }, [ordered, query, filter, prefs.notes, updateState, checkingUpdates])
 
       const onToggle = useCallback(
         (name, enabled) => {
@@ -1154,6 +1544,54 @@ window.__ModuleLoader__.load({
         [run, flashToast, t, load],
       )
 
+      const onShowNotes = useCallback(
+        (bundle, focusVersion) => {
+          const name = bundle?.name ?? ''
+          if (name === '') return
+          const title = pickText(bundle.meta?.title) ?? name
+          const installed = typeof bundle.version === 'string' ? bundle.version : undefined
+          const present = (state, data, message) => {
+            const source = data?.source === 'github'
+              ? t('notesFromGithub')
+              : data?.source === 'both'
+                ? t('notesFromBoth')
+                : data?.source === 'changelog'
+                  ? t('notesFromChangelog')
+                  : undefined
+            const versionLabel = [
+              installed === undefined ? undefined : `${t('notesCurrent')} ${installed}`,
+              source,
+            ]
+              .filter((part) => typeof part === 'string' && part !== '')
+              .join(' · ')
+            setDialog({
+              name,
+              title,
+              state,
+              message,
+              versionLabel: versionLabel === '' ? undefined : versionLabel,
+              blocks: state === 'done' ? notesBlocks(data) : [],
+              focusVersion: focusVersion ?? data?.installed ?? installed,
+            })
+          }
+          const cached = PANEL_CACHE.notes[name]
+          if (isFresh(cached, NOTES_TTL, Date.now())) {
+            present('done', cached.data)
+            return
+          }
+          present('loading')
+          void api(`/notes?name=${encodeURIComponent(name)}`)
+            .then((payload) => {
+              PANEL_CACHE.notes[name] = { at: Date.now(), data: payload }
+              if (alive.current) present('done', payload)
+            })
+            .catch((cause) => {
+              if (alive.current) present('error', undefined, cause instanceof Error ? cause.message : String(cause))
+            })
+        },
+        [t],
+      )
+
       const body = () => {
         if (loading && data === undefined) {
           return h('div', { className: 'dsh-pa-state' }, h(Spinner, { large: true }), t('refreshing'))
@@ -1167,8 +1605,12 @@ window.__ModuleLoader__.load({
           )
         }
         if (visible.length === 0) {
-          if (filter === 'updatable' && checkingUpdates) {
-            return h('div', { className: 'dsh-pa-state' }, h(Spinner, { large: true }), t('checking'))
+          if (filter === 'updatable') {
+            const allTargets = (data?.bundles ?? []).filter((b) => b.update !== undefined && b.installed)
+            const unsettled = checkingUpdates || allTargets.some((b) => updateState[b.name] === undefined)
+            if (unsettled) {
+              return h('div', { className: 'dsh-pa-state' }, h(Spinner, { large: true }), t('checking'))
+            }
           }
           return h('div', { className: 'dsh-pa-state' }, t('empty'))
         }
@@ -1193,6 +1635,10 @@ window.__ModuleLoader__.load({
               onMove,
               onOpenPath,
               onUpdate: (version) => onUpdate(bundle.name, version),
+              onShowNotes: (version) => onShowNotes(bundle, version),
+              onJump: (name) => {
+                if (!openNativePlugin(name)) flashToast(t('jumpUnavailable'), 'warn')
+              },
             }),
           ),
         )
@@ -1271,6 +1717,19 @@ window.__ModuleLoader__.load({
           ),
         ),
         h('div', { className: 'dsh-pa-body' }, body(), toast === undefined ? null : h('div', { className: 'dsh-pa-toast', style: toastTone === 'bad' ? { color: 'var(--dsw-alias-state-error-primary)' } : toastTone === 'ok' ? { color: 'var(--dsw-alias-state-done-primary)' } : undefined }, toast)),
+        dialog !== undefined
+          ? h(ReleaseNotesDialog, {
+              open: true,
+              title: dialog.title,
+              versionLabel: dialog.versionLabel,
+              state: dialog.state,
+              message: dialog.message,
+              blocks: dialog.blocks,
+              focusVersion: dialog.focusVersion,
+              t,
+              onClose: () => setDialog(undefined),
+            })
+          : null,
         h('div', { className: 'dsh-pa-foot' }, t('hiddenNote')),
       )
     }
@@ -1279,6 +1738,12 @@ window.__ModuleLoader__.load({
       name: NS,
       inject: ['slots', 'locale'],
       apply(ctx) {
+        ctx.inject(['pluginNavigation'], (scope) => {
+          scope.effect(() => {
+            nativeNavigation = scope.pluginNavigation
+            return () => { nativeNavigation = undefined }
+          }, 'dsh-yids-plugin-console: native navigation')
+        })
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-yids-plugin-console: dictionaries')
         ctx.effect(() => {
           const sync = () => {

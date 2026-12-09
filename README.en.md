@@ -26,6 +26,7 @@ A full-page plugin manager for [DeepSeek Harness](https://github.com/deepseek-ai
 - **Enable / disable** via the profile's own `pluginManager`, identical to the official page.
 - **Details**: click a card title to expand source, update path, install spec, install date, errors and registered rows.
 - **Update**: version checks run through a small pool (three at a time) after load; installable versions are listed for one-click `updateBundle`.
+- **What changed**: every version row has a "what changed" button that opens a release-notes dialog, listing each version newest first with its title, date and notes. Notes come from GitHub Releases (repository read from the install spec, or from the packaged `package.json`), falling back to the `CHANGELOG.md` inside the package, and merging both — so a version released before its release page is written still has an entry. Remote text is rendered as plain text; HTML in it is never executed.
 - **Uninstall**: two-step confirmation, hides the row immediately and remembers the removal locally.
 - **Local notes**: per-plugin notes that never touch the plugin package.
 - **Install path**: click to reveal in your file explorer, plus a copy button.
@@ -41,7 +42,7 @@ dsh plugin --profile desktop add "github:yangmeituqi2004/dsh-yids-plugin-console
 
 ## Compatibility
 
-- DSH `>=0.2.0 <0.3.0`
+- DSH `>=0.3.0 <0.4.0`
 - Node.js `^22.19.0 || >=24.0.0`
 
 ## License

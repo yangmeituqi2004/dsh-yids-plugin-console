@@ -32,13 +32,22 @@ test('a ref tracks which inventory generation was checked (not render state)', a
 
 test('refresh spinner is bounded by in-flight checks, not a never-set flag', async () => {
   const source = await src()
+  // The updatable-filter spinner must fire while any version check is unsettled
+  // (either actively draining, or not yet started for this inventory). It must
+  // not depend on updateCheckedFor === generatedAt — a value ordinary loads
+  // never set, which would leave the spinner spinning forever.
   const body = (() => {
-    const s = source.indexOf("if (filter === 'updatable' && checkingUpdates)")
-    assert.notEqual(s, -1, 'spinner branch not found')
-    return source.slice(s, s + 300)
+    const s = source.indexOf("filter === 'updatable'")
+    // Skip the filter predicate inside useMemo (the one with return false),
+    // find the body() empty-state branch instead.
+    const bodyStart = source.indexOf("if (visible.length === 0)")
+    assert.notEqual(bodyStart, -1, 'empty-state branch not found')
+    return source.slice(bodyStart, bodyStart + 500)
   })()
-  assert.ok(body.includes('checkingRef') || body.includes('checkingUpdates'),
-    'spinner must depend on an in-flight flag set around the checks')
+  assert.ok(
+    body.includes('checkingUpdates') || body.includes('checkingRef'),
+    'spinner must depend on an in-flight flag set around the checks',
+  )
   assert.doesNotMatch(body, /updateCheckedFor !== data\?\.generatedAt/,
     'spinner must not depend on the broken generatedAt comparison')
 })

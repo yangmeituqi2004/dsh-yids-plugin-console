@@ -82,7 +82,7 @@ test('inventory reports an install date per installed plugin and persists learne
   assert.match(inventory, /installedAt/, 'inventory must carry the install dates')
   assert.match(inventory, /collectInstalledAt\(/, 'inventory must read the dates off the filesystem')
 
-  const route = block(source, 'const handle = async (method, route, body) =>')
+  const route = block(source, 'const handle = async (method, route, body')
   assert.match(route, /mergeInstallDates\(/, 'the inventory route must merge recorded and observed dates')
   assert.match(route, /writeState\(\{ \.\.\.state, installedAt: merged \}\)/, 'learned dates must be persisted')
   assert.match(route, /installedAt: merged/, 'the response must serve the merged map')

@@ -1,6 +1,6 @@
 {
   "name": "dsh-yids-plugin-console",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A full-page plugin manager for DeepSeek Harness: search, sort, annotate, enable/disable, update and remove installed plugins, with real update detection matching the official plugin page.",
   "keywords": [
     "dsh",
@@ -23,7 +23,7 @@
   "type": "module",
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.0 <0.3.0"
+    "dsh": ">=0.2.0 <0.4.0"
   },
   "main": "index.js",
   "exports": {
