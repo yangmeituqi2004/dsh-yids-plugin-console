@@ -432,8 +432,12 @@ async function openPathInExplorer(path) {
 
 /** How long a successful release lookup is reused, in milliseconds. */
 const NOTES_OK_TTL = 5 * 60 * 1000
-/** How long a failed lookup is remembered, so a dead repo is not retried per open. */
-const NOTES_FAIL_TTL = 60 * 1000
+/**
+ * How long a failed lookup is remembered, so a dead or rate-limited repository is
+ * not retried on every dialog open. Kept short enough that the panel recovers
+ * once the hourly GitHub rate limit resets.
+ */
+const NOTES_FAIL_TTL = 3 * 60 * 1000
 
 const notesCache = new Map()
 
@@ -597,7 +601,7 @@ async function packageRepositoryOf(dir, name) {
 async function githubReleases(repo) {
   const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=50`, {
     headers: { accept: 'application/vnd.github+json', 'user-agent': 'dsh-yids-plugin-console' },
-    signal: AbortSignal.timeout(4000),
+    signal: AbortSignal.timeout(15000),
   })
   if (!response.ok) throw new Error(`GitHub responded ${response.status}`)
   const body = await response.json()
