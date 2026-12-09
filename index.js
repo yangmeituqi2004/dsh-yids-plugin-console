@@ -432,12 +432,6 @@ async function openPathInExplorer(path) {
 
 /** How long a successful release lookup is reused, in milliseconds. */
 const NOTES_OK_TTL = 5 * 60 * 1000
-/**
- * How long a failed lookup is remembered, so a dead or rate-limited repository is
- * not retried on every dialog open. Kept short enough that the panel recovers
- * once the hourly GitHub rate limit resets.
- */
-const NOTES_FAIL_TTL = 3 * 60 * 1000
 
 const notesCache = new Map()
 
@@ -454,13 +448,13 @@ const notesCache = new Map()
  * @param name - plugin name as installed.
  * @param bundle - the panel's compacted record for that plugin.
  * @param dir - absolute profile directory, when known.
- * @returns `{ source, repo, installed, notes }` with notes newest first.
+ * @returns `{ source, repo, installed, notes, githubFailure }` with notes newest first.
  */
 async function releaseNotes(name, bundle, dir) {
   const installed = typeof bundle?.version === 'string' ? bundle.version : undefined
   const key = `${name}@${installed ?? ''}#${dir ?? ''}`
   const cached = notesCache.get(key)
-  if (cached !== undefined && Date.now() - cached.at < (cached.ok ? NOTES_OK_TTL : NOTES_FAIL_TTL)) {
+  if (cached !== undefined && Date.now() - cached.at < NOTES_OK_TTL) {
     return cached.data
   }
 
@@ -492,13 +486,12 @@ async function releaseNotes(name, bundle, dir) {
           : 'none'
 
   const data = { source, repo, installed, notes, githubFailure }
-  // Only a real answer is worth caching for the long TTL. An error must expire
-  // quickly: the next dialog open is how a user retries after a rate limit.
-  notesCache.set(key, {
-    at: Date.now(),
-    ok: source !== 'error' && source !== 'none',
-    data,
-  })
+  // A lookup with no answer at all — a timeout, a rate limit, a deleted
+  // repository — is never remembered. Caching it is what turned one dropped
+  // request into a permanent "this plugin publishes no release notes".
+  if (!(source === 'error' || source === 'none')) {
+    notesCache.set(key, { at: Date.now(), ok: true, data })
+  }
   return data
 }
 
@@ -608,9 +601,34 @@ async function packageRepositoryOf(dir, name) {
 
 /**
  * List published releases.
+ *
+ * A single blip — a dropped connection, a 502 from an intermediary, a burst of
+ * 429s — is retried once before the lookup is called failed. The dialog has no
+ * second chance to tell "no releases" from "the request died", so the cost of
+ * one extra attempt is far below the cost of a false empty history.
  * @param repo - `owner/repo`.
  */
 async function githubReleases(repo) {
+  const transient = (cause) => {
+    const status = Number((/(\d{3})/.exec(String(cause?.message ?? '')) ?? [])[1])
+    if (status === 429 || status === 502 || status === 503 || status === 504) return true
+    return cause instanceof Error && cause.name === 'TimeoutError'
+  }
+  let last
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await githubReleasesOnce(repo)
+    } catch (cause) {
+      last = cause
+      if (attempt === 1 || !transient(cause)) break
+      await new Promise((resolve) => setTimeout(resolve, 400))
+    }
+  }
+  throw last
+}
+
+/** One attempt at the releases call; the retry policy lives in the caller. */
+async function githubReleasesOnce(repo) {
   const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=50`, {
     headers: { accept: 'application/vnd.github+json', 'user-agent': 'dsh-yids-plugin-console' },
     signal: AbortSignal.timeout(15000),

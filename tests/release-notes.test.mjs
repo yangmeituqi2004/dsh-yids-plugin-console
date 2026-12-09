@@ -112,14 +112,15 @@ test('the host resolves notes from GitHub and the shipped CHANGELOG, then merges
   assert.equal(order, true, 'GitHub Releases must be tried before the local CHANGELOG')
 
   assert.match(source, /const NOTES_OK_TTL = \d+/, 'a successful lookup is reused')
-  assert.match(source, /const NOTES_FAIL_TTL = \d+/, 'a failed lookup is remembered too')
   assert.match(
     source,
-    /cached\.ok \? NOTES_OK_TTL : NOTES_FAIL_TTL/,
-    'failures must expire sooner than successes, so a fixed repo recovers',
+    /if \(cached !== undefined && Date\.now\(\) - cached\.at < NOTES_OK_TTL\)/,
+    'only a successful answer is reused; a failure is never served from cache',
   )
-  assert.match(block(source, 'async function githubReleases('), /AbortSignal\.timeout\(\d+\)/, 'the lookup must not hang the panel')
-  assert.match(block(source, 'async function githubReleases('), /!response\.ok/, 'a non-200 response must not be read as notes')
+  assert.doesNotMatch(source, /NOTES_FAIL_TTL/, 'a failed lookup must not be remembered at all')
+  assert.match(block(source, 'async function githubReleasesOnce('), /AbortSignal\.timeout\(\d+\)/, 'the lookup must not hang the panel')
+  assert.match(block(source, 'async function githubReleasesOnce('), /!response\.ok/, 'a non-200 response must not be read as notes')
+  assert.match(block(source, 'async function githubReleases('), /attempt < 2/, 'a transient failure is retried once')
 
   // A swallowed lookup failure used to report source 'none', which the dialog
   // renders as "this plugin publishes no releases" — a false statement about a
@@ -128,8 +129,8 @@ test('the host resolves notes from GitHub and the shipped CHANGELOG, then merges
   assert.match(resolve, /'error'/, 'a failed lookup is its own source state, not an empty history')
   assert.match(
     resolve,
-    /ok: source !== 'error'/,
-    'only a real answer may be cached as a success',
+    /if \(!\(source === 'error' \|\| source === 'none'\)\)/,
+    'only a real answer may enter the notes cache',
   )
 })
 
