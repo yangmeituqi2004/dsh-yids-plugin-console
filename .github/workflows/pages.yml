@@ -41,7 +41,7 @@ jobs:
             console.log('staged _site/market/index.json with', index.plugins.length, 'plugin(s)');
           "
       - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
       - name: Deploy to GitHub Pages
