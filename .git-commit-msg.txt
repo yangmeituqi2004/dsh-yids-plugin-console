@@ -1,14 +1,10 @@
-feat: every panel route requires a live host session
+release: 0.3.1 — 912 kB tarball, first npm release
 
-The routes are registered as a webserver prefix, and a prefix handler runs
-before the host's own index gate. Bound to loopback is not a permission model:
-any local process could POST /action and uninstall a plugin without a cookie.
+The three README screenshots were 1.37 MB of a 1.4 MB tarball: more than the
+code they document. Resampled to 1200 px wide, which still exceeds the width
+the README renders them at, so the published package is 912 kB without a
+visible loss.
 
-The handler now asks the connection service for the request's session before
-it reads a body or routes anything, so a route added later inherits the check
-by construction. A host that cannot answer the question refuses as well —
-"no way to verify" must never read as "verified".
-
-Tests mount the real host half against a stand-in context and drive the
-handler: a refused request is a 401 in the panel's JSON shape, the plugin
-manager is never reached, and an authenticated request still gets through.
+Also records the first public release (0.3.0) in the market example and the
+CHANGELOG, and pins publishConfig.registry to npmjs.org because the machine's
+default registry is a read-only mirror.

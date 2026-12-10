@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+体积与上架。
+
+- The published tarball dropped from 1.4 MB to 912 kB. The three screenshots in `docs/` were 1.37 MB of that — more than the code itself — and are now 1200 px wide, which still exceeds the width the README renders them at. Nothing else in the bundle changed.
+- Published to the public registry for the first time, so `npx dsh-yids-plugin-console` and the market entry's install spec now resolve from npmjs.org rather than a local directory.
+
 ## 0.3.0
 
 更新内容。

@@ -45,11 +45,12 @@ test('market index example is a valid format-1 single-plugin entry', async () =>
   assert.equal(idx.plugins.length, 1)
   const p = idx.plugins[0]
   assert.equal(p.name, 'dsh-yids-plugin-console')
-  assert.equal(p.versions.length, 1)
-  assert.equal(p.versions[0].version, '0.3.0')
+  assert.ok(p.versions.length >= 2)
+  assert.equal(p.versions[0].version, '0.3.1')
   assert.equal(p.versions[0].engines.dsh, '>=0.2.0 <0.4.0')
   assert.deepEqual(p.versions[0].source, { type: 'npm' })
   assert.equal(p['dist-tags'].latest, p.versions[0].version)
+  assert.equal(p.versions[1].version, '0.3.0')
 })
 
 test('license and both READMEs are present', async () => {

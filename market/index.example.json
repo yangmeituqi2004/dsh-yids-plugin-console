@@ -23,8 +23,14 @@
         "category": "productivity",
         "keywords": ["dsh", "plugin-manager", "cordis"]
       },
-      "dist-tags": { "latest": "0.3.0" },
+      "dist-tags": { "latest": "0.3.1" },
       "versions": [
+        {
+          "version": "0.3.1",
+          "publishTimestamp": 1797000300,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.0 <0.4.0" }
+        },
         {
           "version": "0.3.0",
           "publishTimestamp": 1797000000,
