@@ -5,6 +5,14 @@
     "en": "Community index entry for dsh-yids-plugin-console",
     "zh": "dsh-yids-plugin-console 社区索引条目"
   },
+  "metadata": {
+    "categories": {
+      "productivity": { "title": { "en": "Productivity", "zh": "效率工具" } }
+    },
+    "sortKeys": {
+      "npm_weekly_downloads": { "title": { "en": "npm weekly downloads" }, "order": "desc" }
+    }
+  },
   "plugins": [
     {
       "name": "dsh-yids-plugin-console",
@@ -23,17 +31,22 @@
         "category": "productivity",
         "keywords": ["dsh", "plugin-manager", "cordis"]
       },
-      "dist-tags": { "latest": "0.3.1" },
       "versions": [
         {
+          "version": "0.3.2",
+          "publishTimestamp": 1796929586,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.0 <0.4.0" }
+        },
+        {
           "version": "0.3.1",
-          "publishTimestamp": 1797000300,
+          "publishTimestamp": 1796924071,
           "source": { "type": "npm" },
           "engines": { "dsh": ">=0.2.0 <0.4.0" }
         },
         {
           "version": "0.3.0",
-          "publishTimestamp": 1797000000,
+          "publishTimestamp": 1796923053,
           "source": { "type": "npm" },
           "engines": { "dsh": ">=0.2.0 <0.4.0" }
         }

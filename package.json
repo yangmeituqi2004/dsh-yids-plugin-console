@@ -1,6 +1,6 @@
 {
   "name": "dsh-yids-plugin-console",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "A full-page plugin manager for DeepSeek Harness: search, sort, annotate, enable/disable, update and remove installed plugins, with real update detection matching the official plugin page.",
   "keywords": [
     "dsh",
@@ -47,9 +47,12 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node tests/*.test.mjs",
-    "check": "node --check index.js && node --check client.js && node tests/*.test.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "check": "node --check index.js && node --check client.js && node --test \"tests/*.test.mjs\"",
     "pack:check": "npm pack --dry-run"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-plugin-market-index": "^0.2.3-alpha.4"
   },
   "dsh": {
     "bundle": {

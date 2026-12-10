@@ -34,15 +34,45 @@ A full-page plugin manager for [DeepSeek Harness](https://github.com/deepseek-ai
 
 ## Install
 
-Install from GitHub, pinned to the reviewed commit so the source and version are verifiable:
+Recommended: the package is published to the public npm registry, and DSH's plugin page resolves npm sources directly.
+
+```sh
+dsh plugin add dsh-yids-plugin-console
+```
+
+You can pin a version or pick a specific source:
+
+```sh
+dsh plugin add dsh-yids-plugin-console@0.3.2
+```
+
+Or pin to a source commit, which keeps the source and version verifiable — edits take effect immediately without republishing:
 
 ```sh
 dsh plugin --profile desktop add "github:yangmeituqi2004/dsh-yids-plugin-console#6e5f1da2ea5d51f30fa37aa3147d8b2f5bba6646"
 ```
 
+## Releasing
+
+1. Update `CHANGELOG.md`, adding the new version at the top.
+2. `npm version patch` (or `minor` / `major`): bumps `package.json` and creates the `vX.Y.Z` tag.
+3. `npm test && npm run pack:check`.
+4. `npm publish` — `publishConfig` already sets `access` and `registry`. You can also leave it to CI: creating the GitHub Release publishes it (next step). Either way works.
+5. Create the GitHub Release: `gh release create vX.Y.Z --generate-notes`. `.github/workflows/publish.yml` listens for `release: published` and runs `npm publish --access public` with OIDC provenance (no long-lived token needed).
+6. Update `versions` and `publishTimestamp` in `market/index.example.json`.
+
+## Listing
+
+DSH ships no built-in plugin market; index sources are registered by the user, so "listing" means publishing your `market/index.json` at a static URL:
+
+- This repo serves the same index on GitHub Pages: `https://yangmeituqi2004.github.io/dsh-yids-plugin-console/market/index.json`.
+- Open **Custom plugin index** under **Bundles → Experimental bundles** in DSH, then add that URL on the Discover page via **Manage index sources**. The plugin then shows on Discover and through the `plugin_market` tool.
+- Index requirements: `format: 1`, UTF-8 JSON, 2xx with no redirect; `title` needs at least `en`; every plugin needs at least one `version` carrying `version`, `publishTimestamp` (Unix seconds) and `source` (`npm` or `git`); icons may be inlined as `data:` (≤32 KiB) or served over `https:` — cross-origin icons must use https.
+- The package `dsh-yids-plugin-console` is also published directly at `https://www.npmjs.com/package/dsh-yids-plugin-console` (`dsh plugin add dsh-yids-plugin-console`).
+
 ## Compatibility
 
-- DSH `>=0.3.0 <0.4.0`
+- DSH `>=0.2.0 <0.4.0`
 - Node.js `^22.19.0 || >=24.0.0`
 
 ## License

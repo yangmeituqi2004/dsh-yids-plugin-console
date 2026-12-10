@@ -1,0 +1,49 @@
+name: Publish plugin market index
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'market/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      # The example file is what the package ships and what the test validates,
+      # so it stays the only copy: the deploy renames it to the name a reader
+      # expects (index.json) instead of keeping a second hand-edited file.
+      - name: Stage the index as index.json
+        run: |
+          mkdir -p _site/market
+          node -e "
+            const fs = require('node:fs');
+            const text = fs.readFileSync('market/index.example.json', 'utf8');
+            const index = JSON.parse(text);
+            if (index.format !== 1) throw new Error('market index format must be 1, got ' + index.format);
+            if (!index.plugins.length) throw new Error('market index lists no plugins');
+            fs.writeFileSync('_site/market/index.json', JSON.stringify(index, null, 2) + '\n');
+            console.log('staged _site/market/index.json with', index.plugins.length, 'plugin(s)');
+          "
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

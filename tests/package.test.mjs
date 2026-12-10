@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
+const require = createRequire(import.meta.url)
 const dir = new URL('../', import.meta.url)
 const read = (p) => readFile(new URL(p, dir), 'utf8')
 
@@ -46,12 +48,55 @@ test('market index example is a valid format-1 single-plugin entry', async () =>
   const p = idx.plugins[0]
   assert.equal(p.name, 'dsh-yids-plugin-console')
   assert.ok(p.versions.length >= 2)
-  assert.equal(p.versions[0].version, '0.3.1')
+  assert.equal(p.versions[0].version, '0.3.2')
   assert.equal(p.versions[0].engines.dsh, '>=0.2.0 <0.4.0')
   assert.deepEqual(p.versions[0].source, { type: 'npm' })
-  assert.equal(p['dist-tags'].latest, p.versions[0].version)
-  assert.equal(p.versions[1].version, '0.3.0')
+  assert.equal(p.versions[1].version, '0.3.1')
+  assert.equal(p.versions[2].version, '0.3.0')
+
+  // Validate the example with the same reader DSH runs, so the test fails for
+  // the reason Discover would: DSH rejects a whole index over one bad value.
+  const { parseMarketIndex } = marketIndexLibrary()
+  const indexUrl = 'https://yangmeituqi2004.github.io/dsh-yids-plugin-console/market/index.json'
+  const parsed = parseMarketIndex(idx, indexUrl)
+  assert.deepEqual(parsed.plugins[0].metadata.category, 'productivity',
+    'an undeclared category is dropped, so the plugin loses its card filter')
+  assert.ok(parsed.metadata.categories.productivity, 'the example must declare its own category')
+  assert.ok(p.versions.every((v) => v.publishTimestamp >= 1_700_000_000 && v.publishTimestamp < 1e11),
+    'publish timestamps are Unix seconds, not milliseconds')
+  const byVersion = Object.fromEntries(parsed.plugins[0].versions.map((v) => [v.version, v]))
+  assert.equal(byVersion['0.3.2'].publishTimestamp > byVersion['0.3.1'].publishTimestamp, true,
+    'versions come out newest first, whatever the file order is')
+  assert.equal(byVersion['0.3.1'].publishTimestamp > byVersion['0.3.0'].publishTimestamp, true,
+    'each version sorts above the one before it')
+  // The icon is an absolute https URL on a different host, so it must stay as written.
+  assert.equal(parsed.plugins[0].icon,
+    'https://raw.githubusercontent.com/yangmeituqi2004/dsh-yids-plugin-console/main/icon.svg')
 })
+
+test('a category the index never declares takes the whole index down', async () => {
+  const { parseMarketIndex } = marketIndexLibrary()
+  const idx = JSON.parse(await read('market/index.example.json'))
+  const broken = structuredClone(idx)
+  delete broken.metadata.categories
+  assert.throws(
+    () => parseMarketIndex(broken, 'https://example.invalid/market/index.json'),
+    (error) => error.name === 'MarketIndexError'
+      && error.path === '$.plugins[0].metadata.category'
+      && error.message.includes('undeclared id'),
+    'the regression this guards: the example once used category "productivity" without declaring it',
+  )
+})
+
+/**
+ * Load DSH's format-1 reader, a devDependency. Validating the example with the
+ * same code DSH runs is what catches a category id the index never declared,
+ * which would otherwise take the whole index down on the Discover page.
+ * @returns {{ parseMarketIndex: (value: unknown, indexUrl: string) => unknown }}
+ */
+function marketIndexLibrary() {
+  return require('@deepseek-ai/dsh-plugin-market-index')
+}
 
 test('license and both READMEs are present', async () => {
   const lic = await read('LICENSE')

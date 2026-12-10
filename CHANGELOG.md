@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2
+
+上架与安装方式。
+
+- Added `dsh plugin add dsh-yids-plugin-console` as the primary install path. The package resolves from the public registry, so the README no longer opens with a commit-pinned GitHub spec — that form stays documented as the way to pin a source review.
+- The market index is now served from GitHub Pages at `https://yangmeituqi2004.github.io/dsh-yids-plugin-console/market/index.json`, and `.github/workflows/pages.yml` deploys `market/` on every push that touches it. Adding that URL as an index source is the whole of "listing" — DSH ships no central registry.
+- `npm test` used `node tests/*.test.mjs`, which neither cmd nor a POSIX shell expands for Node: the glob reached Node as a literal path and the run died with `MODULE_NOT_FOUND`. Both `test` and `check` now use `node --test "tests/*.test.mjs"`, which resolves the glob itself.
+- Corrected the README release steps: creating the GitHub Release is what triggers `.github/workflows/publish.yml`, rather than following a manual `npm publish`.
+
 ## 0.3.1
 
 体积与上架。
