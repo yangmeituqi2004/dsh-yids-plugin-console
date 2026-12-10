@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.3
+
+CI 自动发布链路验证。
+
+- 将 npm 包与 GitHub Actions workflow `publish.yml` 绑定为 trusted publisher，使 GitHub Release 触发的 CI 可通过 OIDC 直接发布到 npm，无需在仓库内存放 npm token、也不再受账号 2FA 交互限制。
+- 本版本内容与 0.3.2 一致，用于端到端验证 Release → `publish.yml` → npm 的自动发布链路。
+
 ## 0.3.2
 
 上架与安装方式。

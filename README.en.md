@@ -43,7 +43,7 @@ dsh plugin add dsh-yids-plugin-console
 You can pin a version or pick a specific source:
 
 ```sh
-dsh plugin add dsh-yids-plugin-console@0.3.2
+dsh plugin add dsh-yids-plugin-console@0.3.3
 ```
 
 Or pin to a source commit, which keeps the source and version verifiable — edits take effect immediately without republishing:

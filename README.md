@@ -43,7 +43,7 @@ dsh plugin add dsh-yids-plugin-console
 也可装成开发依赖，固定版本或指定来源：
 
 ```sh
-dsh plugin add dsh-yids-plugin-console@0.3.2
+dsh plugin add dsh-yids-plugin-console@0.3.3
 ```
 
 固定到源码的某个 commit，来源与版本可复核，改动立刻生效（无需重新发布）：
