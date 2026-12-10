@@ -95,8 +95,48 @@ export function apply(ctx) {
     return promise
   }
 
-  const handle = async (method, route, body, params) => {
-    if (method === 'GET' && route === 'inventory') {
+  /**
+   * Whether a request carries a live host session.
+   *
+   * These routes hang off the shared webserver, and a prefix handler runs before
+   * any index gate, so each handler answers whoever connects unless it checks for
+   * itself. Every route below can read the profile's inventory or mutate it —
+   * enable, disable, update, uninstall — and a listener bound to loopback is not a
+   * permission model: any local process can speak HTTP to it. So a request without
+   * a session cookie is refused, and a host that cannot offer the check is refused
+   * too, because "no way to verify" must never read as "verified".
+   *
+   * `authorizeIndex` is the seam the shipped static server uses: it answers whether
+   * this request may be served at all, without writing to the socket. The scratch
+   * response swallows the 401 it would otherwise emit, so this half keeps ownership
+   * of the response and can answer in its own JSON shape.
+   *
+   * @param req - incoming request.
+   * @returns true only for a request the host has already authenticated.
+   */
+  const sessionValid = (req) => {
+    const connection = ctx.get('connection')
+    if (connection === undefined || typeof connection.authorizeIndex !== 'function') return false
+    const secure = ctx.get('webServer')?.protocol === 'https:'
+    const scratch = { writeHead: () => {}, end: () => {} }
+    return connection.authorizeIndex(req, scratch, secure) === true
+  }
+
+  /** Answer a request that carries no session, in this bundle's own JSON shape. */
+  const writeUnauthorized = (res) => {
+    const text = JSON.stringify({
+      ok: false,
+      error: { code: 'unauthorized', message: 'dsh web authentication required; reopen the URL printed by dsh web' },
+    })
+    res.writeHead(401, {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'content-length': String(Buffer.byteLength(text)),
+    })
+    res.end(text)
+  }
+
+  const handle = async (method, route, body, params) => {    if (method === 'GET' && route === 'inventory') {
       const inventory = await inventorySnapshot()
       const state = await readState()
       const { merged, learned } = mergeInstallDates(state.installedAt, inventory.installedAt)
@@ -164,6 +204,12 @@ export function apply(ctx) {
         kind: 'prefix',
         path: ROUTE,
         handler: async (req, res) => {
+          // The gate is here, before the body is read and before any route runs,
+          // so a new route cannot be added without inheriting the check.
+          if (!sessionValid(req)) {
+            writeUnauthorized(res)
+            return
+          }
           let payload
           let status = 200
           try {

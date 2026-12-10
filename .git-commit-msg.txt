@@ -1,0 +1,14 @@
+feat: every panel route requires a live host session
+
+The routes are registered as a webserver prefix, and a prefix handler runs
+before the host's own index gate. Bound to loopback is not a permission model:
+any local process could POST /action and uninstall a plugin without a cookie.
+
+The handler now asks the connection service for the request's session before
+it reads a body or routes anything, so a route added later inherits the check
+by construction. A host that cannot answer the question refuses as well —
+"no way to verify" must never read as "verified".
+
+Tests mount the real host half against a stand-in context and drive the
+handler: a refused request is a 401 in the panel's JSON shape, the plugin
+manager is never reached, and an authenticated request still gets through.
