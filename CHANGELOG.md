@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- Removed the "发布" (releasing) and "上架" (listing) sections from README.md and README.en.md. npm displays the README snapshot from publish time, so this version republishes the package to refresh the npm page.
+
 ## 0.3.3
 
 CI 自动发布链路验证。
