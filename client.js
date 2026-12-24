@@ -123,6 +123,26 @@ window.__ModuleLoader__.load({
       jump: '跳转',
       jumpNative: '打开 DSH 原生插件页',
       jumpUnavailable: 'DSH 原生插件页还没打开，先打开左侧「插件」页再试',
+      skillManage: 'Skill管理',
+      pluginsBack: '返回插件列表',
+      skillTitle: 'Skill 管理',
+      skillSubtitle: 'DSH 已按任务按需检索并加载 skill。这里列出当前可用的全部 skill：名称、描述、来源、文件路径与目录约耗。',
+      skillSearch: '搜索 skill 名称、描述、来源或路径',
+      skillSource: '来源',
+      skillPath: '文件路径',
+      skillTokens: '目录约耗',
+      skillTokensUnit: 'token',
+      skillWhenToUse: '使用时机',
+      skillEmpty: '没有匹配的 skill',
+      skillLoading: '正在读取 skill 列表…',
+      skillFailed: '读取 skill 列表失败',
+      skillUnavailable: '当前宿主没有暴露 skills 注册服务',
+      skillOnDemandNote: '按需启动是 DSH 的默认行为：执行任务前检索目录，按任务描述选择并加载对应 skill 的正文，无需额外设置。',
+      skillOpenPath: '在文件资源管理器中打开',
+      skillCopyPath: '复制路径',
+      skillCopiedPath: '已复制',
+      skillClose: '关闭',
+      skillNoPath: '虚拟 skill（无文件路径）',
     }
 
     const en = {
@@ -207,6 +227,26 @@ window.__ModuleLoader__.load({
       jump: 'Jump',
       jumpNative: 'Open in the native DSH plugin page',
       jumpUnavailable: 'The native Plugins page is not loaded yet — open it from the sidebar first',
+      skillManage: 'Skill Management',
+      pluginsBack: 'Back to plugins',
+      skillTitle: 'Skill Management',
+      skillSubtitle: 'DSH already discovers and loads skills on demand. This page lists every available skill: name, description, source, file path, and approximate catalog cost.',
+      skillSearch: 'Search skill name, description, source, or path',
+      skillSource: 'Source',
+      skillPath: 'File path',
+      skillTokens: 'Catalog ~',
+      skillTokensUnit: 'tokens',
+      skillWhenToUse: 'When to use',
+      skillEmpty: 'No skill matches',
+      skillLoading: 'Reading skill list…',
+      skillFailed: 'Could not read the skill list',
+      skillUnavailable: 'This host does not expose the skills registry',
+      skillOnDemandNote: 'On-demand loading is DSH’s default: before a task it searches the catalog and loads only the matching skill bodies. No extra configuration is needed.',
+      skillOpenPath: 'Reveal in file explorer',
+      skillCopyPath: 'Copy path',
+      skillCopiedPath: 'Copied',
+      skillClose: 'Close',
+      skillNoPath: 'Virtual skill (no file path)',
     }
 
     /** Mirror the official plugin page so both panels read as one surface. */
@@ -1193,8 +1233,213 @@ window.__ModuleLoader__.load({
       )
     }
 
+    const SKILL_CACHE = { data: undefined, at: 0 }
+    const SKILLS_TTL = 5000
+
+    function SkillManagementPage(props) {
+      const t = typeof props.t === 'function' ? props.t : (key) => (zh[key] ?? key)
+      const [loading, setLoading] = useState(SKILL_CACHE.data === undefined)
+      const [error, setError] = useState(undefined)
+      const [skills, setSkills] = useState(SKILL_CACHE.data?.skills ?? [])
+      const [complete, setComplete] = useState(SKILL_CACHE.data?.complete === true)
+      const [query, setQuery] = useState('')
+      const [expanded, setExpanded] = useState(undefined)
+      const [copied, setCopied] = useState(undefined)
+      const [toast, setToast] = useState(undefined)
+      const alive = useRef(true)
+      const toastTimer = useRef(undefined)
+
+      useEffect(() => {
+        alive.current = true
+        return () => {
+          alive.current = false
+          if (toastTimer.current !== undefined) window.clearTimeout(toastTimer.current)
+        }
+      }, [])
+
+      const flashToast = useCallback((message) => {
+        if (toastTimer.current !== undefined) window.clearTimeout(toastTimer.current)
+        setToast(message)
+        toastTimer.current = window.setTimeout(() => setToast(undefined), 4000)
+      }, [])
+
+      const load = useCallback(async (force) => {
+        if (!force && SKILL_CACHE.data !== undefined && Date.now() - SKILL_CACHE.at < SKILLS_TTL) {
+          setSkills(SKILL_CACHE.data.skills ?? [])
+          setComplete(SKILL_CACHE.data.complete === true)
+          setError(undefined)
+          setLoading(false)
+          return
+        }
+        setLoading(true)
+        setError(undefined)
+        try {
+          const payload = await api('/skills')
+          if (!alive.current) return
+          SKILL_CACHE.data = payload
+          SKILL_CACHE.at = Date.now()
+          setSkills(payload.skills ?? [])
+          setComplete(payload.complete === true)
+        } catch (cause) {
+          if (alive.current) setError(cause instanceof Error ? cause.message : String(cause))
+        } finally {
+          if (alive.current) setLoading(false)
+        }
+      }, [])
+
+      useEffect(() => { void load(false) }, [load])
+
+      const copyPath = useCallback(async (path) => {
+        try {
+          await navigator.clipboard.writeText(path)
+          if (!alive.current) return
+          setCopied(path)
+          window.setTimeout(() => { if (alive.current) setCopied(undefined) }, 2000)
+        } catch {
+          flashToast(t('errorPrefix') + path)
+        }
+      }, [flashToast, t])
+
+      const visible = skills.filter((s) => {
+        const q = query.trim().toLowerCase()
+        if (q === '') return true
+        return `${s.name ?? ''} ${s.description ?? ''} ${s.whenToUse ?? ''} ${s.provider ?? ''} ${s.source ?? ''} ${s.path ?? ''}`
+          .toLowerCase().includes(q)
+      }).sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')))
+
+      const pathOf = (s) => s.path ?? (s.resourceBase?.kind === 'directory' ? s.resourceBase.path : undefined)
+
+      return h(
+        'div',
+        { className: 'dsh-pa-page' },
+        h(
+          'header',
+          { className: 'dsh-pa-head' },
+          h('h1', { className: 'dsh-pa-title' }, t('skillTitle')),
+          h('p', { className: 'dsh-pa-sub' }, t('skillSubtitle')),
+        ),
+        h(
+          'div',
+          { className: 'dsh-pa-toolbar', style: { paddingBottom: 12 } },
+          h('button', { type: 'button', className: 'dsh-pa-btn', onClick: () => {
+            if (typeof props.onBack === 'function') return props.onBack()
+            nativeNavigation?.openList?.()
+          } }, t('pluginsBack')),
+          h('input', {
+            className: 'dsh-pa-search',
+            type: 'search',
+            value: query,
+            placeholder: t('skillSearch'),
+            onChange: (event) => setQuery(event.target.value),
+            'aria-label': t('skillSearch'),
+          }),
+          h(
+            'button',
+            { type: 'button', className: 'dsh-pa-btn', disabled: loading, onClick: () => void load(true) },
+            loading ? h(Fragment, null, h(Spinner, null), t('refreshing')) : t('refresh'),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'dsh-pa-body' },
+          h(
+            'div',
+            {
+              style: {
+                fontSize: 12,
+                color: 'var(--dsw-alias-label-secondary)',
+                padding: '0 2px 10px',
+                lineHeight: 1.6,
+              },
+            },
+            t('skillOnDemandNote'),
+          ),
+          error !== undefined
+            ? h('div', { className: 'dsh-pa-card', style: { gridTemplateColumns: '1fr' } }, `${t('skillFailed')}：${error}`)
+            : loading
+              ? h('div', { className: 'dsh-pa-card', style: { gridTemplateColumns: '1fr' } },
+                  h(Fragment, null, h(Spinner, null), t('skillLoading')))
+              : skills.length === 0
+                ? h('div', { className: 'dsh-pa-card', style: { gridTemplateColumns: '1fr' } }, t('skillUnavailable'))
+                : visible.length === 0
+                  ? h('div', { className: 'dsh-pa-card', style: { gridTemplateColumns: '1fr' } }, t('skillEmpty'))
+                  : h(
+                    'div',
+                    { className: 'dsh-pa-list' },
+                    ...visible.map((skill) => {
+                      const path = pathOf(skill)
+                      const open = expanded === skill.name
+                      return h(
+                        'div',
+                        { key: skill.name, className: 'dsh-pa-card', style: { gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'flex-start' } },
+                        h(
+                          'div',
+                          { style: { minWidth: 0 } },
+                          h('div', { style: { fontWeight: 600, fontSize: 14 } }, skill.name),
+                          h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)', marginTop: 4, lineHeight: 1.5 } },
+                            skill.description ?? ''),
+                          h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-caption)', marginTop: 4, wordBreak: 'break-all' } },
+                            `${t('skillSource')}: ${skill.provider ?? skill.source ?? '—'} · ${t('skillTokens')} ~${skill.estimatedTokens ?? 0} ${t('skillTokensUnit')}`),
+                          path !== undefined
+                            ? h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-caption)', marginTop: 3, wordBreak: 'break-all' } },
+                                `${t('skillPath')}: ${path}`)
+                            : h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-caption)', marginTop: 3 } }, t('skillNoPath')),
+                          open
+                            ? h(
+                              'div',
+                              { style: { marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 } },
+                              skill.whenToUse
+                                ? h('div', null, h('strong', null, `${t('skillWhenToUse')}: `), skill.whenToUse)
+                                : null,
+                              path !== undefined
+                                ? h(
+                                  'div',
+                                  { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+                                  h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'dsh-pa-mini',
+                                      onClick: () => void api('/action', { kind: 'open-path', path }).catch((cause) =>
+                                        flashToast(`${t('errorPrefix')}${cause instanceof Error ? cause.message : String(cause)}`)),
+                                    },
+                                    t('skillOpenPath'),
+                                  ),
+                                  h(
+                                    'button',
+                                    { type: 'button', className: 'dsh-pa-mini', onClick: () => void copyPath(path) },
+                                    copied === path ? t('skillCopiedPath') : t('skillCopyPath'),
+                                  ),
+                                )
+                                : null,
+                              h('div', { style: { color: 'var(--dsw-alias-label-caption)', fontSize: 11 } },
+                                `${t('skillSource')}: ${skill.source ?? skill.provider ?? '—'}`),
+                            )
+                            : null,
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'dsh-pa-mini',
+                            onClick: () => setExpanded(open ? undefined : skill.name),
+                          },
+                          open ? t('collapse') : t('expand'),
+                        ),
+                      )
+                    }),
+                  ),
+          !complete && !loading && error === undefined
+            ? h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-caption)', paddingTop: 8 } }, t('refreshing'))
+            : null,
+          toast === undefined ? null : h('div', { className: 'dsh-pa-toast' }, toast),
+        ),
+      )
+    }
+
     function PanelPage(props) {
       const t = typeof props.t === 'function' ? props.t : (key) => (zh[key] ?? key)
+      const [skillView, setSkillView] = useState(false)
       const [loading, setLoading] = useState(!PANEL_CACHE.inventory)
       const [error, setError] = useState(undefined)
       const [data, setData] = useState(PANEL_CACHE.inventory?.data ?? undefined)
@@ -1677,6 +1922,8 @@ window.__ModuleLoader__.load({
         )
       }
 
+      if (skillView) return h(SkillManagementPage, { ...props, onBack: () => setSkillView(false) })
+
       return h(
         'div',
         { className: 'dsh-pa-page' },
@@ -1726,6 +1973,11 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dsh-pa-chips', style: { marginLeft: 'auto', alignItems: 'center' } },
+            h(
+              'button',
+              { type: 'button', className: 'dsh-pa-btn', style: { height: 28 }, onClick: () => setSkillView(true) },
+              t('skillManage'),
+            ),
             h('label', { style: { fontSize: 12, color: 'var(--dsw-alias-label-caption)', display: 'inline-flex', gap: 6, alignItems: 'center' } },
               t('sortLabel'),
               h(

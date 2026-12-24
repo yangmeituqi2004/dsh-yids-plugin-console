@@ -24,7 +24,7 @@ const STATE_FILE = 'state.json'
 /** Largest JSON body accepted for one request. */
 const MAX_BODY_BYTES = 64 * 1024
 
-export const inject = ['webServer']
+export const inject = ['webServer', 'skills']
 
 /**
  * Serve the plugin admin API.
@@ -193,6 +193,10 @@ export function apply(ctx) {
       const next = mergePrefs(await readState(), body)
       await writeState(next)
       return { ok: true, data: next }
+    }
+
+    if (method === 'GET' && route === 'skills') {
+      return { ok: true, data: await skillsOverview(ctx) }
     }
 
     return { ok: false, error: { code: 'route', message: `${method} ${route || '/'} is not served` } }
@@ -827,6 +831,48 @@ function mergePrefs(stored, posted) {
   const next = normalizeState(posted)
   next.installedAt = normalizeState(current).installedAt
   return next
+}
+
+/**
+ * Read the host's skill catalog for the read-only Skill Management page.
+ *
+ * DSH already selects skills on demand from the catalog descriptions, so this
+ * route only reports what is installed: names, routing descriptions, source and
+ * provider, absolute instruction paths, and an approximate catalog token cost.
+ * It never writes preferences or changes how the host loads skills.
+ *
+ * @param ctx - owning Cordis context.
+ * @returns a catalog snapshot, or `unavailable` when the host has no skills service.
+ */
+async function skillsOverview(ctx) {
+  const skills = ctx.get('skills')
+  if (skills === undefined || typeof skills.snapshot !== 'function') {
+    return { skills: [], unavailable: true }
+  }
+  const snapshot = await skills.snapshot()
+  const items = (snapshot.skills ?? []).map((item) => ({
+    name: item.name,
+    description: item.description,
+    whenToUse: item.whenToUse,
+    source: item.source,
+    provider: item.provider,
+    path: item.path,
+    resourceBase: item.resourceBase,
+    invocation: {
+      modelInvocable: item.invocation?.modelInvocable === true,
+      userInvocable: item.invocation?.userInvocable === true,
+    },
+    estimatedTokens: estimateSkillTokens(item.description, item.whenToUse),
+  }))
+  return { skills: items, complete: snapshot.complete === true }
+}
+
+/** Rough token estimate for a skill's catalog entry, in tokens. */
+function estimateSkillTokens(description, whenToUse) {
+  const text = `${description ?? ''} ${whenToUse ?? ''}`
+  const chinese = (text.match(/[\u4e00-\u9fff]/g) ?? []).length
+  const rest = text.length - chinese
+  return Math.ceil(chinese + rest / 4)
 }
 
 /**

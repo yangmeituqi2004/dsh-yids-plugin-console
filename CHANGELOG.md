@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.5
+
+- Added a read-only **Skill Management** view next to the "Updatable" filter: 「Skill管理」/「Skill Management」. It shows the host's installed skill catalog — name, routing description, source, provider, invocation flags, absolute instruction path and an approximate catalog token cost — with copy/reveal path actions and a "返回插件列表" / "Back to plugins" button.
+- The new `/skills` route is read-only and inherits the single host-session gate. It reports `unavailable` when the host has no skills service, and never changes skill loading preferences or the host's on-demand skill loader; DSH already selects skills on demand from their catalog descriptions.
+
 ## 0.3.4
 
 - Removed the "发布" (releasing) and "上架" (listing) sections from README.md and README.en.md. npm displays the README snapshot from publish time, so this version republishes the package to refresh the npm page.

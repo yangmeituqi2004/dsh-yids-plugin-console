@@ -41,6 +41,7 @@ test('bundle identity is consistent across manifest, patch, host and client', as
 })
 
 test('market index example is a valid format-1 single-plugin entry', async () => {
+  const pkg = JSON.parse(await read('package.json'))
   const idx = JSON.parse(await read('market/index.example.json'))
   assert.equal(idx.format, 1)
   assert.ok(idx.title.en && idx.title.zh)
@@ -48,13 +49,14 @@ test('market index example is a valid format-1 single-plugin entry', async () =>
   const p = idx.plugins[0]
   assert.equal(p.name, 'dsh-yids-plugin-console')
   assert.ok(p.versions.length >= 2)
-  assert.equal(p.versions[0].version, '0.3.4')
+  assert.equal(p.versions[0].version, pkg.version)
   assert.equal(p.versions[0].engines.dsh, '>=0.2.0 <0.4.0')
   assert.deepEqual(p.versions[0].source, { type: 'npm' })
-  assert.equal(p.versions[1].version, '0.3.3')
-  assert.equal(p.versions[2].version, '0.3.2')
-  assert.equal(p.versions[3].version, '0.3.1')
-  assert.equal(p.versions[4].version, '0.3.0')
+  assert.equal(p.versions[1].version, '0.3.4')
+  assert.equal(p.versions[2].version, '0.3.3')
+  assert.equal(p.versions[3].version, '0.3.2')
+  assert.equal(p.versions[4].version, '0.3.1')
+  assert.equal(p.versions[5].version, '0.3.0')
 
   // Validate the example with the same reader DSH runs, so the test fails for
   // the reason Discover would: DSH rejects a whole index over one bad value.
@@ -67,7 +69,7 @@ test('market index example is a valid format-1 single-plugin entry', async () =>
   assert.ok(p.versions.every((v) => v.publishTimestamp >= 1_700_000_000 && v.publishTimestamp < 1e11),
     'publish timestamps are Unix seconds, not milliseconds')
   const byVersion = Object.fromEntries(parsed.plugins[0].versions.map((v) => [v.version, v]))
-  assert.equal(byVersion['0.3.4'].publishTimestamp > byVersion['0.3.3'].publishTimestamp, true,
+  assert.equal(byVersion[p.versions[0].version].publishTimestamp > byVersion['0.3.4'].publishTimestamp, true,
     'versions come out newest first, whatever the file order is')
   assert.equal(byVersion['0.3.3'].publishTimestamp > byVersion['0.3.2'].publishTimestamp, true,
     'each version sorts above the one before it')
